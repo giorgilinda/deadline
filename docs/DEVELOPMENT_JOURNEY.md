@@ -1,0 +1,49 @@
+# From idea to the current version
+
+## The problem
+
+I kept forgetting the small things around events: plates and cups for a school party, booking holiday activities in time. A calendar says *when* something happens, not *what to do before it*. I used [Daycalia](https://daycalia.com/) as a reference and wanted something similar for family life, holidays, projects and job search.
+
+## How I worked
+
+I acted as product owner and tester; Claude Code wrote the code. Each iteration followed the same loop: describe the need, look at the result, give feedback, publish. Changes were checked with lint, tests and a production build, and deployed by Vercel from GitHub.
+
+## Steps
+
+| # | Step | What changed | What drove it |
+|---|---|---|---|
+| 1 | First version | Deadlines split into steps from a template, `.ics` export | Starting idea |
+| 2 | Clickable prototype | Screens with sample data, no database | It looked like a plain task list; I wanted to see screens before adding a backend |
+| 3 | Event-driven reminders | Simulated calendar events (a picnic, a trip) that produce reminders | Two concrete examples of what I needed |
+| 4 | Travel and design | Departure time, Google Maps link, new layout and colours | Screenshots of the reference app; I disliked its pink background |
+| 5 | Accounts and sync | Supabase with Google sign-in | Use it on several devices |
+| 6 | Real calendar | Read-only Google Calendar import | Replace the simulated events |
+| 7 | Notifications | Web Push sent on a schedule | Reminders with the app closed |
+| 8 | Less noise | Duplicate removal, reusable plans, AI suggestions | Many repeated events |
+| 9 | Android | Installable app, high-priority push, test button | Notifications reached the desktop but not the phone |
+| 10 | Settings and simplification | Settings screen; separate job tab removed | Job search works like any other area |
+| 11 | Control | Editable reminders, custom areas, online events, lighter UI | Suggestions must be a starting point, not a fixed list |
+| 12 | Templates | Create, edit and delete; merged with the ready-made lists | The two concepts were confusing |
+| 13 | Calendars and deadlines | Choose calendars and default areas; compact timeline; edit and delete deadlines | Daily use with real calendars |
+
+## Problems solved along the way
+
+| Symptom | Cause and fix |
+|---|---|
+| "Failed to fetch" at sign-in | The Content Security Policy blocked Supabase; the policy now allows it |
+| Notifications on desktop only | The phone was using the site in a browser tab; installing the PWA fixed it |
+| The same event shown several times | Copies across calendars and recurring series are now merged |
+| Some calendars missing | Only calendars ticked in Google were read; the app now lists all of them |
+
+## What I learned
+
+- Concrete examples ("picnic on Friday, what should I bring?") led to better results than feature lists.
+- A prototype with sample data exposed a wrong direction before any backend work.
+- Testing on the real phone found problems that automated tests could not.
+- Features that overlap confuse users; merging them was better than explaining them.
+
+## Next steps
+
+- Enable and evaluate the AI suggestions with real events.
+- Rename the prototype folders and remove the leftover first-version code.
+- Handle simultaneous edits from two devices better than "last save wins".
