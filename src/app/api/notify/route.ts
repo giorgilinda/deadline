@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import * as webpush from "web-push";
 import type { PushSubscription } from "web-push";
+import { isPushEndpoint } from "@/proto/endpoint";
 import { dueReminders, localNow } from "@/proto/notify";
 import type { AppState } from "@/proto/state";
 
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   if (error) return new Response("Errore nel leggere le iscrizioni", { status: 500 });
 
   let sent = 0;
-  const rows = subscriptions as Row[];
+  const rows = (subscriptions as Row[]).filter((r) => isPushEndpoint(r.subscription?.endpoint));
   for (const userId of new Set(rows.map((r) => r.user_id))) {
     const devices = rows.filter((r) => r.user_id === userId);
     const { data } = await db.from("app_state").select("data").eq("user_id", userId).maybeSingle();

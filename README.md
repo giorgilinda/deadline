@@ -43,6 +43,7 @@ Google Calendar ──(read-only, from the browser)──▶ App (PWA) ◀──
 - Calendar access is read-only. The browser calls Google directly; the access token stays on the device.
 - Row Level Security limits each signed-in user to their own rows.
 - Server secrets live only in environment variables, never in the repository.
+- The server only sends notifications to the browsers' own push services.
 - The notification endpoint requires a secret; the AI endpoint only serves allow-listed accounts.
 - AI suggestions, when enabled, send the event title, description, place and date to Anthropic.
 
