@@ -9,6 +9,7 @@ import { useSyncedState } from "./useSyncedState";
 import type { AppState } from "./state";
 import Events, { type Reminder } from "./Events";
 import AddDialog from "./AddDialog";
+import CalendarEvents from "./CalendarEvents";
 import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
@@ -138,7 +139,17 @@ export default function Prototype() {
       )}
 
       <div hidden={tab !== "Eventi"} className="proto">
-        <Events fridayDay={fridayDay} dayName={dayName} added={dues.map((d) => d.group)} onConfirm={confirmEvent} />
+        {account ? (
+          <CalendarEvents
+            plans={state.plans ?? {}}
+            onPlan={(id, plan) => update({ plans: { ...state.plans, [id]: plan } })}
+            dayName={dayName}
+            added={dues.map((d) => d.group)}
+            onConfirm={confirmEvent}
+          />
+        ) : (
+          <Events fridayDay={fridayDay} dayName={dayName} added={dues.map((d) => d.group)} onConfirm={confirmEvent} />
+        )}
       </div>
 
       {tab === "Oggi" && (

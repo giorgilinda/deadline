@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { forgetCalendar, rememberToken } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { supabase } from "@/lib/supabase";
 import { rebase, sampleState, withoutSamples, type AppState } from "./state";
@@ -71,11 +72,13 @@ export function useSyncedState() {
       return;
     }
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.provider_token) rememberToken(session.provider_token);
       setUser(session?.user ?? null);
       if (event === "SIGNED_OUT") {
         // I dati dell'account non restano visibili dopo l'uscita.
         loadedFor.current = null;
         localStorage.removeItem(KEY);
+        forgetCalendar();
         setState(sampleState(toISODate(new Date())));
       }
       setReady(true);

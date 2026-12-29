@@ -15,6 +15,11 @@ Senza questi passi l'app funziona e salva i dati solo sul dispositivo.
 3. **Clients > Create client > Web application**: in "Authorized redirect URIs" incolla il Callback URL di Supabase.
 4. Copia Client ID e Client secret nella pagina del provider Google di Supabase. Il secret va solo lì.
 
+Per leggere il calendario, nello stesso progetto Google Cloud:
+
+- **APIs & Services > Library**: abilita **Google Calendar API**.
+- **Google Auth Platform > Data Access**: aggiungi lo scope `.../auth/calendar.readonly`.
+
 ## 3. Indirizzi consentiti
 
 In Supabase, **Authentication > URL Configuration**:

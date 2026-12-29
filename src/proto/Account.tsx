@@ -1,5 +1,5 @@
 import React from "react";
-import { supabase } from "@/lib/supabase";
+import { signIn, supabase } from "@/lib/supabase";
 import type { Account as User } from "./useSyncedState";
 
 export default function Account({ account, status }: { account: User | null; status: string }) {
@@ -8,7 +8,7 @@ export default function Account({ account, status }: { account: User | null; sta
     return (
       <p className="banner">
         Dati salvati solo su questo dispositivo.{" "}
-        <button onClick={() => void supabase?.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } })}>
+        <button onClick={() => void signIn()}>
           Accedi con Google
         </button>
         {status.startsWith("Accesso") && <strong role="alert"> {status}</strong>}

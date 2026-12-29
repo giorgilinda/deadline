@@ -1,4 +1,5 @@
 import { DUES, JOBS, TASKS, type Due, type Task } from "./data";
+import type { Plan } from "./plan";
 
 /** Dati salvati. I giorni sono contati a partire da `savedOn`. */
 export interface AppState {
@@ -6,6 +7,8 @@ export interface AppState {
   tasks: Task[];
   dues: Due[];
   jobs: typeof JOBS;
+  /** Scelte per gli eventi del calendario, per id. */
+  plans?: Record<string, Plan>;
 }
 
 export const sampleState = (today: string): AppState => ({ savedOn: today, tasks: TASKS, dues: DUES, jobs: JOBS });
@@ -15,7 +18,7 @@ export function rebase(state: AppState, today: string): AppState {
   const passed = Math.round((Date.parse(today) - Date.parse(state.savedOn)) / 86_400_000);
   if (!passed) return state;
   const shift = <T extends { day: number }>(items: T[]) => items.map((x) => ({ ...x, day: x.day - passed }));
-  return { savedOn: today, tasks: shift(state.tasks), dues: shift(state.dues), jobs: shift(state.jobs) };
+  return { ...state, savedOn: today, tasks: shift(state.tasks), dues: shift(state.dues), jobs: shift(state.jobs) };
 }
 
 /** Toglie gli esempi, per non copiarli nell'account al primo accesso. */

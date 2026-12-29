@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // Il browser può contattare solo questo sito e, se configurato, il progetto Supabase.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const connectSrc = ["'self'", ...(supabaseUrl ? [new URL(supabaseUrl).origin] : [])].join(" ");
+const connectSrc = ["'self'", ...(supabaseUrl ? [new URL(supabaseUrl).origin, "https://www.googleapis.com"] : [])].join(" ");
 
 const nextConfig: NextConfig = {
   turbopack: {
