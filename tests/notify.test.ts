@@ -11,7 +11,7 @@ describe("notifiche", () => {
 
   it("invia solo i promemoria di oggi, non fatti e appena scaduti", () => {
     const state = {
-      savedOn: "2026-12-29", dues: [], jobs: [],
+      savedOn: "2026-12-29", dues: [],
       tasks: [task("sera", 1), task("presto", 1, "08:00"), task("dopo", 1, "21:00"), task("fatto", 1, "19:00", true), task("ieri", 0)],
     };
     const due = dueReminders(state, { date: "2026-12-30", time: "19:05" });

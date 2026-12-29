@@ -4,10 +4,9 @@ import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { signIn } from "@/lib/supabase";
-import { AREAS, READY_LISTS, STAGES, type Area, type Due, type Task } from "./data";
+import { AREAS, READY_LISTS, type Area, type Due, type Task } from "./data";
 import Settings from "./Settings";
 import { useSyncedState } from "./useSyncedState";
-import type { AppState } from "./state";
 import type { Reminder } from "./plan";
 import AddDialog from "./AddDialog";
 import CalendarEvents, { type Confirmation } from "./CalendarEvents";
@@ -15,7 +14,7 @@ import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
 
-const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro", "Opzioni"] as const;
+const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Opzioni"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
@@ -31,7 +30,6 @@ const ICONS: Record<Tab, string> = {
   Scadenze: "M6 21V4M6 5h12l-3 4 3 4H6",
   Eventi: "M12 21s7-6.2 7-12A7 7 0 0 0 5 9c0 5.800 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
   "Liste pronte": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
-  Lavoro: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
   Opzioni: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
 
@@ -52,10 +50,9 @@ export default function Prototype() {
   const [tab, setTab] = useState<Tab>("Eventi");
   const [filter, setFilter] = useState<Area | null>(null);
   const { state, update, ready, account, status } = useSyncedState();
-  const { tasks, dues, jobs } = state;
+  const { tasks, dues } = state;
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
-  const setJobs = (next: AppState["jobs"]) => update({ jobs: next });
   const [eventDay, setEventDay] = useState(7);
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -289,29 +286,6 @@ export default function Prototype() {
                 {list.steps.map((s) => <li key={s.text}>{s.text} <small>{s.before} {s.before === 1 ? "giorno" : "giorni"} prima</small></li>)}
               </ul>
               <button onClick={() => apply(i)}>Usa questa lista</button>
-            </section>
-          ))}
-        </>
-      )}
-
-      {tab === "Lavoro" && (
-        <>
-          <h2>Cerco lavoro</h2>
-          {STAGES.map((stage, s) => (
-            <section key={stage} className="day">
-              <h3>{stage} <small>{jobs.filter((j) => j.stage === s).length}</small></h3>
-              <ul>
-                {jobs.filter((j) => j.stage === s).map((j) => (
-                  <li key={j.id} className="item" style={color("lavoro")}>
-                    <span>{j.company} · {j.role}<small>{j.next} · {dayName(j.day)}</small></span>
-                    {s < STAGES.length - 1 && (
-                      <button onClick={() => setJobs(jobs.map((x) => (x.id === j.id ? { ...x, stage: s + 1 } : x)))}>
-                        Avanti
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </section>
           ))}
         </>

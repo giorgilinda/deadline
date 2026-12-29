@@ -14,6 +14,5 @@ describe("dati salvati", () => {
     const state = withoutSamples({ ...sample, tasks: [...sample.tasks, mine] });
     expect(state.tasks).toEqual([mine]);
     expect(state.dues.map((d) => d.group)).toEqual(["Festa a scuola"]);
-    expect(state.jobs).toEqual([]);
   });
 });

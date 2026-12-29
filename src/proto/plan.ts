@@ -27,11 +27,14 @@ export function suggestPlan(event: CalendarEvent): Plan {
   const title = event.title.toLowerCase();
   const has = (...words: string[]) => words.some((w) => title.includes(w));
   const trip = has("viaggio", "volo", "vacanz", "gita");
-  const area: Area = trip ? "vacanze" : has("scuola", "picnic", "festa", "compleanno") ? "bambini" : has("colloquio", "interview") ? "lavoro" : "progetti";
-  const bring = has("picnic") ? ["Coperta", "Bicchieri", "Piatti"] : has("compleanno") ? ["Regalo"] : has("festa") ? ["Piatti", "Bicchieri"] : [];
+  const interview = has("colloquio", "interview");
+  const area: Area = trip ? "vacanze" : has("scuola", "picnic", "festa", "compleanno") ? "bambini" : interview ? "lavoro" : "progetti";
+  const bring = has("picnic") ? ["Coperta", "Bicchieri", "Piatti"] : has("compleanno") ? ["Regalo"] : has("festa") ? ["Piatti", "Bicchieri"] : interview ? ["CV"] : [];
   const todos = trip
     ? [{ text: "Scegliere cosa vedere e fare", before: 21 }, { text: "Comprare i biglietti", before: 14 }]
-    : [];
+    : interview
+      ? [{ text: "Studiare l'azienda", before: 3 }, { text: "Preparare le risposte", before: 2 }]
+      : [];
   return { area, bring, todos, place: event.place ?? "", mode: "driving", minutes: 20, margin: 10 };
 }
 

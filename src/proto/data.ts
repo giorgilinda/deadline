@@ -85,11 +85,3 @@ export const READY_LISTS: { name: string; area: Area; steps: { text: string; bef
     ],
   },
 ];
-
-export const STAGES = ["Da inviare", "Inviata", "Colloquio", "Risposta"];
-
-export const JOBS = [
-  { id: "a", company: "Azienda A", role: "Frontend developer", stage: 0, next: "Inviare CV e lettera", day: 5 },
-  { id: "b", company: "Azienda B", role: "Product engineer", stage: 1, next: "Risentire", day: 2 },
-  { id: "c", company: "Azienda C", role: "Full-stack developer", stage: 2, next: "Colloquio tecnico", day: 8 },
-];
