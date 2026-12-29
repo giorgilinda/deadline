@@ -6,8 +6,8 @@ import { signIn, supabase } from "@/lib/supabase";
 import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
 import Today, { type TaskActions, type TodayEvent } from "./Today";
-import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
-import { leaveAt, mapsUrl, type Mode } from "./travel";
+import { anchorsOf, applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
+import { leaveAt, mapsUrl, type Mode, WHEN_LABEL } from "./travel";
 
 interface Props {
   calendarAreas: Record<string, string>;
@@ -126,8 +126,16 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
   useEffect(() => {
     // Si riattiva anche un evento che ora risulta online ma ha ancora l'avviso "Uscire".
     const stale = (v: TodayEvent) => !v.reminders.some((r) => r.key === "leave") && tasks.some((t) => t.group === v.group && t.key === "leave" && !t.edited);
-    const due = shown.filter((v) => !hidden.includes(v.group) && (!added.includes(v.group) || stale(v)));
-    if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders })));
+    const moved = (v: TodayEvent) => {
+      const anchors = anchorsOf(v.event, v.day, v.plan);
+      return tasks.some((t) => {
+        if (t.group !== v.group || !t.when) return false;
+        const at = anchors[t.when] ?? anchors.event;
+        return t.day !== at.day || t.time !== at.time;
+      });
+    };
+    const due = shown.filter((v) => !hidden.includes(v.group) && (!added.includes(v.group) || stale(v) || moved(v)));
+    if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders, anchors: anchorsOf(v.event, v.day, v.plan) })));
   });
 
   const suggest = async (key: string, plan: Plan, event: ShownEvent, day: number) => {
@@ -148,7 +156,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
           const next = { ...plan, ...patch };
           onPlan(key, next);
           // Se i promemoria sono già attivi, seguono subito le modifiche.
-          if (added.includes(group)) onConfirm([{ group, area: next.area, day, reminders: planReminders(event, day, next) }]);
+          if (added.includes(group)) onConfirm([{ group, area: next.area, day, reminders: planReminders(event, day, next), anchors: anchorsOf(event, day, next) }]);
         };
         const change = (id: string, patch: NonNullable<Plan["changes"]>[string]) =>
           set({ changes: { ...plan.changes, [id]: { ...plan.changes?.[id], ...patch } } });
@@ -209,22 +217,20 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             <ul className="plain">
               {plan.todos.map((todo) => (
                 <li key={todo.text} className="entry">
-                  <span>{todo.text} <small>{todo.before} giorni prima</small></span>
+                  <span>{todo.text} <small>{todo.when ? WHEN_LABEL[todo.when] : `${todo.before} giorni prima${todo.time ? ` alle ${todo.time}` : ""}`}</small></span>
                   <button aria-label={`Togli ${todo.text}`} onClick={() => set({ todos: plan.todos.filter((t) => t.text !== todo.text) })}>✕</button>
                 </li>
               ))}
             </ul>
-            <form
-              className="row"
-              onSubmit={(e) => addOnEnter(e, (text, form) => {
-                const before = Number((form.elements.namedItem("before") as HTMLInputElement).value) || 0;
-                if (!plan.todos.some((t) => t.text === text)) set({ todos: [...plan.todos, { text, before }] });
-              })}
-            >
-              <input name="text" aria-label="Cosa fare prima" placeholder="Es. comprare i biglietti" />
-              <input name="before" type="number" min={0} defaultValue={7} aria-label="Quanti giorni prima" style={{ flex: "0 0 4.5rem" }} />
-              <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
-            </form>
+            <EditForm
+              text=""
+              day={Math.max(0, day - 7)}
+              anchors={anchorsOf(event, day, plan)}
+              onSave={(next) => {
+                if (plan.todos.some((t) => t.text === next.text)) return;
+                set({ todos: [...plan.todos, { text: next.text, before: Math.max(0, day - next.day), time: next.when ? undefined : next.time, when: next.when }] });
+              }}
+            />
 
             {event.time && (
               <label className="check">
@@ -278,9 +284,11 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                         text={r.text}
                         day={r.day}
                         time={r.time ?? "19:00"}
+                        when={r.when}
+                        anchors={anchorsOf(event, day, plan)}
                         onCancel={() => setEditing("")}
                         onSave={(next) => {
-                          change(r.key, { text: next.text, before: day - next.day, time: next.time });
+                          change(r.key, { text: next.text, before: day - next.day, time: next.time, when: next.when ?? "at" });
                           setEditing("");
                         }}
                       />
@@ -312,7 +320,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
               </button>
             )}
             {!added.includes(group) && (
-              <button className="confirm" disabled={reminders.length === 0} onClick={() => onConfirm([{ group, area: plan.area, day, reminders }])}>
+              <button className="confirm" disabled={reminders.length === 0} onClick={() => onConfirm([{ group, area: plan.area, day, reminders, anchors: anchorsOf(event, day, plan) }])}>
                 Attiva questi promemoria
               </button>
             )}

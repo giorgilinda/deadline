@@ -81,7 +81,7 @@ export default function Prototype() {
 
   const actions: TaskActions = {
     onToggle: toggle,
-    onTomorrow: (id) => setTasks(tasks.map((t) => (t.id === id ? { ...t, day: 1, edited: true } : t))),
+    onTomorrow: (id) => setTasks(tasks.map((t) => (t.id === id ? { ...t, day: 1, when: undefined, edited: true } : t))),
     onEdit: (id, next) => setTasks(tasks.map((t) => (t.id === id ? { ...t, ...next, edited: true } : t))),
     onDelete: deleteTask,
   };

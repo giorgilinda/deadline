@@ -1,37 +1,69 @@
-import React from "react";
+import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
+import { WHEN_LABEL, type Anchors, type When } from "./travel";
+
+export interface Edited {
+  text: string;
+  day: number;
+  time?: string;
+  when?: When;
+}
 
 interface Props {
   text: string;
   /** Giorni da oggi. */
   day: number;
   time?: string;
-  onSave: (next: { text: string; day: number; time?: string }) => void;
-  onCancel: () => void;
+  when?: When;
+  /** Presenti per i promemoria di un evento. */
+  anchors?: Anchors;
+  onSave: (next: Edited) => void;
+  /** Senza, il modulo serve ad aggiungere e si svuota dopo il salvataggio. */
+  onCancel?: () => void;
 }
 
-/** Modifica di un promemoria: testo, giorno e ora. */
-export default function EditForm({ text, day, time, onSave, onCancel }: Props) {
+/** Testo e momento di un promemoria: preciso, o agganciato all'evento. */
+export default function EditForm({ text, day, time, when, anchors, onSave, onCancel }: Props) {
   const today = toISODate(new Date());
+  const [chosen, setChosen] = useState<When | "">(when ?? "");
+  const anchor = chosen && anchors ? anchors[chosen] ?? anchors.event : undefined;
   return (
     <form
       className="edit"
       onSubmit={(e) => {
         e.preventDefault();
-        const value = (name: string) => (e.currentTarget.elements.namedItem(name) as HTMLInputElement).value.trim();
+        const value = (name: string) => (e.currentTarget.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
+        const name = value("text");
         const date = value("date");
-        if (!value("text") || !date) return;
-        onSave({ text: value("text"), day: Math.max(0, Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)), time: value("time") || undefined });
+        if (!name || (!anchor && !date)) return;
+        onSave(
+          anchor && chosen
+            ? { text: name, day: anchor.day, time: anchor.time, when: chosen }
+            : { text: name, day: Math.max(0, Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)), time: value("time") || undefined, when: undefined },
+        );
+        if (!onCancel) {
+          e.currentTarget.reset();
+          setChosen("");
+        }
       }}
     >
-      <input name="text" aria-label="Testo" defaultValue={text} required />
+      <input name="text" aria-label="Testo" defaultValue={text} placeholder="Es. comprare i biglietti" required />
+      {anchors && (
+        <select aria-label="Quando" value={chosen} onChange={(e) => setChosen(e.target.value as When | "")}>
+          <option value="">In un giorno e ora precisi</option>
+          <option value="event">{"A" + WHEN_LABEL.event.slice(1)}</option>
+          {anchors.leave && <option value="leave">{"A" + WHEN_LABEL.leave.slice(1)} ({anchors.leave.time})</option>}
+        </select>
+      )}
+      {!anchor && (
+        <div className="row">
+          <input name="date" type="date" aria-label="Giorno" min={today} defaultValue={addDays(today, Math.max(0, day))} required />
+          <input name="time" type="time" aria-label="Ora" defaultValue={time} />
+        </div>
+      )}
       <div className="row">
-        <input name="date" type="date" aria-label="Giorno" min={today} defaultValue={addDays(today, Math.max(0, day))} required />
-        <input name="time" type="time" aria-label="Ora" defaultValue={time} />
-      </div>
-      <div className="row">
-        <button type="submit">Salva</button>
-        <button type="button" onClick={onCancel}>Annulla</button>
+        <button type="submit">{onCancel ? "Salva" : "Aggiungi"}</button>
+        {onCancel && <button type="button" onClick={onCancel}>Annulla</button>}
       </div>
     </form>
   );

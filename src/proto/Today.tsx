@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import type { ShownEvent } from "@/lib/calendar";
 import { areaInfo, type Areas, type Task } from "./data";
-import EditForm from "./EditForm";
-import type { Plan, Reminder } from "./plan";
-import { leaveAt, mapsUrl } from "./travel";
+import EditForm, { type Edited } from "./EditForm";
+import { anchorsOf, type Plan, type Reminder } from "./plan";
+import { leaveAt, mapsUrl, WHEN_LABEL } from "./travel";
 
 export interface TodayEvent {
   event: ShownEvent;
@@ -17,7 +17,7 @@ export interface TodayEvent {
 export interface TaskActions {
   onToggle: (id: string) => void;
   onTomorrow: (id: string) => void;
-  onEdit: (id: string, next: { text: string; day: number; time?: string }) => void;
+  onEdit: (id: string, next: Edited) => void;
   onDelete: (task: Task) => void;
 }
 
@@ -68,6 +68,11 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
   const groups = new Set(items.map((i) => i.group));
   const other = tasks.filter((t) => t.day > 0 && isStep(t) && !groups.has(t.group)).sort((a, b) => a.day - b.day);
 
+  const anchorsFor = (group: string) => {
+    const item = items.find((i) => i.group === group);
+    return item && anchorsOf(item.event, item.day, item.plan);
+  };
+
   const step = (t: Task, note: string, extra?: React.ReactNode) =>
     editingTask === t.id ? (
       <li key={t.id}>
@@ -75,6 +80,8 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
           text={t.text}
           day={t.day}
           time={t.time}
+          when={t.when}
+          anchors={anchorsFor(t.group)}
           onCancel={() => setEditingTask("")}
           onSave={(value) => {
             actions.onEdit(t.id, value);
@@ -86,7 +93,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
       <li key={t.id} className={due(t) ? "step is-today" : "step"}>
         <label>
           <input type="checkbox" checked={t.done} onChange={() => actions.onToggle(t.id)} />
-          <span className={t.done ? "done" : undefined}>{t.text}<small>{note}</small></span>
+          <span className={t.done ? "done" : undefined}>{t.text}<small>{note}{t.when ? ` · ${WHEN_LABEL[t.when]}` : ""}</small></span>
         </label>
         <span className="tools">
           {extra}
@@ -120,7 +127,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
     const leave = leaving(i);
     return (
       <ul className="stages">
-        {steps.map((t) => step(t, dayName(t.day)))}
+        {steps.map((t) => step(t, `${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`))}
         {leave && <li className="step"><span>Uscire alle {leave.time}<small>{dayName(Math.max(0, i.day + leave.dayShift))}</small></span></li>}
         {steps.length === 0 && !leave && <li className="step"><span className="muted">Niente da preparare.</span></li>}
       </ul>

@@ -1,5 +1,7 @@
 /** Dati di esempio del prototipo. Le date sono giorni a partire da oggi. */
 
+import type { When } from "./travel";
+
 export interface AreaInfo {
   name: string;
   color: string;
@@ -30,6 +32,8 @@ export interface Task {
   done: boolean;
   time?: string;
   url?: string;
+  /** Se c'è, giorno e ora seguono l'evento. */
+  when?: When;
   /** Presente per i promemoria nati da un evento del calendario. */
   key?: string;
   /** Cambiato a mano: il calendario non lo sovrascrive. */

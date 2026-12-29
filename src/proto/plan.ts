@@ -1,6 +1,6 @@
 import type { CalendarEvent } from "@/lib/calendar";
 import { READY_LISTS, type Area } from "./data";
-import { leaveAt, mapsUrl, type Mode } from "./travel";
+import { leaveAt, mapsUrl, type Anchors, type Mode, type When } from "./travel";
 
 export interface Reminder {
   /** Identifica il promemoria anche se il testo viene cambiato. */
@@ -9,13 +9,14 @@ export interface Reminder {
   day: number;
   time?: string;
   url?: string;
+  when?: When;
 }
 
 /** Le scelte fatte per un evento del calendario. */
 export interface Plan {
   area: Area;
   bring: string[];
-  todos: { text: string; before: number }[];
+  todos: { text: string; before: number; time?: string; when?: When }[];
   place: string;
   mode: Mode;
   minutes: number;
@@ -27,7 +28,8 @@ export interface Plan {
   /** Evento a distanza: niente percorso. */
   online?: boolean;
   /** Promemoria cambiati o eliminati a mano. */
-  changes?: Record<string, { text?: string; before?: number; time?: string; off?: boolean }>;
+  /** `when: "at"` vuol dire giorno e ora precisi, anche se il passo seguiva l'evento. */
+  changes?: Record<string, { text?: string; before?: number; time?: string; when?: When | "at"; off?: boolean }>;
 }
 
 const REMOTE = /\b(online|on-line|videochiamata|video ?call|call|chiamata|telefonata|webinar|zoom|teams)\b|meet\.google|google meet/i;
@@ -69,11 +71,28 @@ export function suggestPlan(event: CalendarEvent): Plan {
   return { area, bring, todos, place: event.place ?? "", mode: "driving", minutes: 20, margin: 10, online: looksOnline(event) };
 }
 
+/** I momenti dell'evento a cui si può agganciare un promemoria. */
+export function anchorsOf(event: CalendarEvent, day: number, plan: Plan): Anchors {
+  const anchors: Anchors = { event: { day: Math.max(0, day), time: event.time } };
+  if (event.time && plan.place.trim() && !plan.online) {
+    const leave = leaveAt(event.time, plan.minutes + plan.margin);
+    anchors.leave = { day: Math.max(0, day + leave.dayShift), time: leave.time };
+  }
+  return anchors;
+}
+
 /** `day` è il giorno dell'evento, contato da oggi. */
 export function planReminders(event: CalendarEvent, day: number, plan: Plan): Reminder[] {
   const before = (n: number) => Math.max(0, day - n);
   const list = plan.bring.join(", ").toLowerCase();
-  const reminders: Reminder[] = plan.todos.map((t) => ({ key: `todo:${t.text}`, text: t.text, day: before(t.before) }));
+  const reminders: Reminder[] = plan.todos.map((t) => ({
+    key: `todo:${t.text}`,
+    text: t.text,
+    day: before(t.before),
+    ...(t.time ? { time: t.time } : {}),
+    ...(t.when ? { when: t.when } : {}),
+  }));
+  const anchors = anchorsOf(event, day, plan);
   if (list) {
     if (day > 1) reminders.push({ key: "check", text: `Controllare di avere: ${list}`, day: before(3) });
     reminders.push({ key: "prepare", text: `Preparare: ${list}`, day: before(1) });
@@ -89,14 +108,20 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
   }
   return reminders.flatMap((r) => {
     const change = plan.changes?.[r.key];
-    if (!change) return [r];
-    if (change.off) return [];
-    return [{
+    if (change?.off) return [];
+    const next: Reminder = !change ? r : {
       ...r,
       text: change.text ?? r.text,
       day: change.before === undefined ? r.day : before(change.before),
       time: change.time ?? r.time,
-    }];
+    };
+    const when = change?.when ?? next.when;
+    if (!when || when === "at") {
+      delete next.when;
+      return [next];
+    }
+    // Se non c'è più un'ora di uscita, vale l'ora dell'evento.
+    return [{ ...next, ...(anchors[when] ?? anchors.event), when }];
   });
 }
 
@@ -112,7 +137,7 @@ export function templateFrom(
   plan: Plan,
   day: number,
   reminders: Reminder[],
-  tasks: { key?: string; text: string; day: number; time?: string; edited?: boolean }[],
+  tasks: { key?: string; text: string; day: number; time?: string; when?: When; edited?: boolean }[],
   removed: string[],
 ): Plan {
   const changes: NonNullable<Plan["changes"]> = { ...plan.changes };
@@ -123,8 +148,13 @@ export function templateFrom(
     changes[task.key] = {
       ...changes[task.key],
       ...(task.text !== shown?.text ? { text: task.text } : {}),
-      ...(task.day !== shown?.day ? { before: day - task.day } : {}),
-      ...(task.time && task.time !== shown?.time ? { time: task.time } : {}),
+      ...(task.when
+        ? { when: task.when }
+        : {
+            ...(task.day !== shown?.day ? { before: day - task.day } : {}),
+            ...(task.time && task.time !== shown?.time ? { time: task.time } : {}),
+            ...(shown?.when ? { when: "at" as const, before: day - task.day, time: task.time } : {}),
+          }),
     };
   }
   return {
