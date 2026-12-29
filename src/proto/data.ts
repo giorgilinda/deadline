@@ -1,5 +1,6 @@
 /** Dati di esempio del prototipo. Le date sono giorni a partire da oggi. */
 
+import { t } from "./i18n";
 import type { When } from "./travel";
 
 export interface AreaInfo {
@@ -18,7 +19,7 @@ export const DEFAULT_AREAS: Areas = {
   vacanze: { name: "Vacanze", color: "#8b6cb8" },
 };
 
-export const areaInfo = (areas: Areas, id: Area): AreaInfo => areas[id] ?? { name: "Senza area", color: "#8a909c" };
+export const areaInfo = (areas: Areas, id: Area): AreaInfo => areas[id] ?? { name: t("Senza area", "No area"), color: "#8a909c" };
 
 /** L'area richiesta, o la prima rimasta se è stata eliminata. */
 export const knownArea = (areas: Areas, id: Area): Area => (areas[id] ? id : Object.keys(areas)[0]);

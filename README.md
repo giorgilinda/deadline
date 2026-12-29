@@ -12,6 +12,7 @@ It covers family life, holidays, personal projects and job search. The interface
 - **Reminders per event**: things to bring and things to do, each a chosen number of days before. All of them can be edited or deleted.
 - **Templates**, created only on request: "create template from this event" saves steps, things to bring, area, place or online, and travel settings, including edited or deleted reminders. Choose one inside any event, or let it apply automatically to events with the same name.
 - **Reminder timing**: a specific day and time, the time of the event, or the time to leave. The last two can be set some minutes earlier. The leave time is offered for every timed event that is not online (travel minutes plus margin). The last two follow the event when its time or travel changes, also inside templates.
+- **Italian and English**: switch language in Options; the choice syncs across devices and covers the screens, dates, app-generated reminders, notifications and AI suggestions. Text you wrote yourself is left as it is.
 - **One timeline**: today's to-dos are ordered by time, and your own reminders appear among upcoming events in date order.
 - **Follows the calendar**: on each refresh, departure and start alerts move with a new time, and reminders of rescheduled, renamed or deleted events are removed. Nothing is removed if a calendar could not be read completely.
 - **Travel**: departure time and a Google Maps directions link; online events skip it.

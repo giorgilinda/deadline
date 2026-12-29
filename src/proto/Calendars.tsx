@@ -2,6 +2,8 @@ import React from "react";
 import { readCalendars } from "@/lib/calendar";
 import type { Areas } from "./data";
 
+import { t } from "./i18n";
+
 interface Props {
   areas: Areas;
   value: Record<string, string>;
@@ -15,11 +17,11 @@ export default function Calendars({ areas, value, on, onChange, onToggle }: Prop
   const calendars = readCalendars();
   return (
     <section className="settings">
-      <h3>Calendari</h3>
+      <h3>{t("Calendari", "Calendars")}</h3>
       <p className="muted">
         {calendars.length
-          ? "Spunta i calendari da leggere. L'area vale per i loro eventi nuovi; un modello con lo stesso nome ha la precedenza."
-          : "Per vedere qui i calendari, apri “Oggi” e premi “Aggiorna dal calendario”."}
+          ? t("Spunta i calendari da leggere. L'area vale per i loro eventi nuovi; un modello con lo stesso nome ha la precedenza.", "Tick the calendars to read. The area applies to their new events; a template with the same name takes priority.")
+          : t("Per vedere qui i calendari, apri “Oggi” e premi “Aggiorna dal calendario”.", "To see your calendars here, open “Today” and press “Refresh from calendar”.")}
       </p>
       {calendars.map((c) => {
         const read = on[c.id] ?? c.on ?? true;
@@ -30,7 +32,7 @@ export default function Calendars({ areas, value, on, onChange, onToggle }: Prop
               {c.name}
             </label>
             <select
-              aria-label={`Area di ${c.name}`}
+              aria-label={t(`Area di ${c.name}`, `Area for ${c.name}`)}
               disabled={!read}
               value={areas[value[c.id]] ? value[c.id] : ""}
               onChange={(e) => {
@@ -39,7 +41,7 @@ export default function Calendars({ areas, value, on, onChange, onToggle }: Prop
                 onChange(next);
               }}
             >
-              <option value="">Nessuna area</option>
+              <option value="">{t("Nessuna area", "No area")}</option>
               {Object.entries(areas).map(([id, a]) => <option key={id} value={id}>{a.name}</option>)}
             </select>
           </div>

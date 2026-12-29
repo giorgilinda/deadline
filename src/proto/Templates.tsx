@@ -3,6 +3,8 @@ import { knownArea, type Areas } from "./data";
 import type { Plan } from "./plan";
 import { whenLabel } from "./travel";
 
+import { t } from "./i18n";
+
 interface Props {
   plans: Record<string, Plan>;
   areas: Areas;
@@ -21,8 +23,8 @@ export default function Templates({ plans, areas, onChange }: Props) {
 
   return (
     <section className="settings">
-      <h3>Modelli</h3>
-      <p className="muted">I modelli nascono solo quando li crei tu. Li scegli dentro un evento; con la spunta si attivano da soli sugli eventi con lo stesso nome.</p>
+      <h3>{t("Modelli", "Templates")}</h3>
+      <p className="muted">{t("I modelli nascono solo quando li crei tu. Li scegli dentro un evento; con la spunta si attivano da soli sugli eventi con lo stesso nome.", "Templates exist only when you create them. Pick one inside an event; when ticked, it applies by itself to events with the same name.")}</p>
       {list.map(([key, plan]) => (
         <details key={key} className="template">
           <summary>{label(key)}</summary>
@@ -33,12 +35,12 @@ export default function Templates({ plans, areas, onChange }: Props) {
               e.preventDefault();
               const next = keyOf(field(e.currentTarget, "name"));
               if (!next || next === key) return;
-              if (plans[next] && !window.confirm(`“${label(next)}” esiste già: sostituirlo?`)) return;
+              if (plans[next] && !window.confirm(t(`“${label(next)}” esiste già: sostituirlo?`, `“${label(next)}” already exists: replace it?`))) return;
               onChange({ ...without(key), [next]: plan });
             }}
           >
-            <input name="name" aria-label="Nome del modello" defaultValue={label(key)} />
-            <button type="submit" style={{ flex: "none" }}>Rinomina</button>
+            <input name="name" aria-label={t("Nome del modello", "Template name")} defaultValue={label(key)} />
+            <button type="submit" style={{ flex: "none" }}>{t("Rinomina", "Rename")}</button>
           </form>
 
           <label className="field">
@@ -49,36 +51,36 @@ export default function Templates({ plans, areas, onChange }: Props) {
           </label>
 
           <label className="field">
-            Cosa porti (separate da virgole)
+            {t("Cosa porti (separate da virgole)", "What to bring (comma separated)")}
             <input
               defaultValue={plan.bring.join(", ")}
               onBlur={(e) => save(key, { ...plan, bring: e.target.value.split(",").map((b) => b.trim()).filter(Boolean) })}
             />
           </label>
 
-          <strong>Da fare prima</strong>
+          <strong>{t("Da fare prima", "To do beforehand")}</strong>
           {plan.todos.map((todo, i) => {
             const set = (patch: Partial<Plan["todos"][number]>) =>
-              save(key, { ...plan, todos: plan.todos.map((t, n) => (n === i ? { ...t, ...patch } : t)) });
+              save(key, { ...plan, todos: plan.todos.map((x, n) => (n === i ? { ...x, ...patch } : x)) });
             return (
               <div key={i} className="row">
-                <input aria-label="Cosa fare" value={todo.text} onChange={(e) => set({ text: e.target.value })} />
+                <input aria-label={t("Cosa fare", "What to do")} value={todo.text} onChange={(e) => set({ text: e.target.value })} />
                 {todo.when ? (
                   <small>{whenLabel(todo.when, todo.early)}</small>
                 ) : (
-                  <input type="number" min={0} aria-label="Giorni prima" value={todo.before} style={{ flex: "0 0 4.5rem" }} onChange={(e) => set({ before: Math.max(0, Number(e.target.value) || 0) })} />
+                  <input type="number" min={0} aria-label={t("Giorni prima", "Days before")} value={todo.before} style={{ flex: "0 0 4.5rem" }} onChange={(e) => set({ before: Math.max(0, Number(e.target.value) || 0) })} />
                 )}
-                <button aria-label={`Togli ${todo.text}`} style={{ flex: "none" }} onClick={() => save(key, { ...plan, todos: plan.todos.filter((_, n) => n !== i) })}>✕</button>
+                <button aria-label={`${t("Togli", "Remove")} ${todo.text}`} style={{ flex: "none" }} onClick={() => save(key, { ...plan, todos: plan.todos.filter((_, n) => n !== i) })}>✕</button>
               </div>
             );
           })}
-          <button onClick={() => save(key, { ...plan, todos: [...plan.todos, { text: "Nuovo passo", before: 1 }] })}>+ Passo (il numero è “giorni prima”)</button>
+          <button onClick={() => save(key, { ...plan, todos: [...plan.todos, { text: t("Nuovo passo", "New step"), before: 1 }] })}>{t("+ Passo (il numero è “giorni prima”)", "+ Step (the number is “days before”)")}</button>
 
           <label className="check">
             <input type="checkbox" checked={Boolean(plan.auto)} onChange={(e) => save(key, { ...plan, auto: e.target.checked, template: true })} />
-            Si attiva da solo sugli eventi con questo nome
+            {t("Si attiva da solo sugli eventi con questo nome", "Applies by itself to events with this name")}
           </label>
-          <button onClick={() => window.confirm(`Eliminare il modello “${label(key)}”?`) && onChange(without(key))}>Elimina modello</button>
+          <button onClick={() => window.confirm(t(`Eliminare il modello “${label(key)}”?`, `Delete template “${label(key)}”?`)) && onChange(without(key))}>{t("Elimina modello", "Delete template")}</button>
         </details>
       ))}
       <form
@@ -95,8 +97,8 @@ export default function Templates({ plans, areas, onChange }: Props) {
           form.reset();
         }}
       >
-        <input name="name" aria-label="Nuovo modello" placeholder="Nuovo modello, es. Piscina" />
-        <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
+        <input name="name" aria-label={t("Nuovo modello", "New template")} placeholder={t("Nuovo modello, es. Piscina", "New template, e.g. Swimming")} />
+        <button type="submit" style={{ flex: "none" }}>{t("Aggiungi", "Add")}</button>
       </form>
     </section>
   );

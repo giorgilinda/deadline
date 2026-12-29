@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { signIn } from "@/lib/supabase";
@@ -9,22 +9,25 @@ import { areaInfo, DEFAULT_AREAS, knownArea, type Area, type Due, type Task } fr
 import Settings from "./Settings";
 import Templates from "./Templates";
 import Calendars from "./Calendars";
+import { groupLabel } from "./i18n";
 import { confirmGroups, type Confirmation } from "./confirm";
 import { useSyncedState } from "./useSyncedState";
 import { oldTemplates, withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
 import CalendarEvents from "./CalendarEvents";
 import Today, { type TaskActions } from "./Today";
+import { locale, setLang, t } from "./i18n";
+import { localizeAreas, translateTasks } from "./translate";
 import "./proto.css";
 
 const TABS = ["Oggi", "Opzioni"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
-  if (day === 0) return "Oggi";
-  if (day === 1) return "Domani";
+  if (day === 0) return t("Oggi", "Today");
+  if (day === 1) return t("Domani", "Tomorrow");
   const [y, m, d] = addDays(toISODate(new Date()), day).split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 };
 
 const ICONS: Record<Tab, string> = {
@@ -35,7 +38,7 @@ const ICONS: Record<Tab, string> = {
 const title = (text: string) => (
   <header className="title">
     <div className="date" aria-hidden="true">
-      <small>{new Date().toLocaleDateString("it-IT", { weekday: "short" })}</small>
+      <small>{new Date().toLocaleDateString(locale(), { weekday: "short" })}</small>
       <b>{new Date().getDate()}</b>
     </div>
     <h2>{text}</h2>
@@ -51,7 +54,13 @@ export default function Prototype() {
   });
   const { state, update, ready, account, status } = useSyncedState();
   const { tasks, dues } = state;
-  const areas = state.areas ?? DEFAULT_AREAS;
+  const lang = state.lang ?? "it";
+  setLang(lang);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  const areas = localizeAreas(state.areas ?? DEFAULT_AREAS, lang);
+  const tabName = (name: Tab) => (name === "Oggi" ? t("Oggi", "Today") : t("Opzioni", "Options"));
   const plans = state.plans ?? {};
   const setPlans = (next: Record<string, Plan>) => update({ plans: next });
   // Una volta salvato l'elenco, i modelli eliminati non tornano.
@@ -60,7 +69,7 @@ export default function Prototype() {
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
 
-  if (!isMounted || !ready) return <p className="muted">Carico…</p>;
+  if (!isMounted || !ready) return <p className="muted">{t("Carico…", "Loading…")}</p>;
 
   const toggle = (id: string) => setTasks(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
 
@@ -75,7 +84,7 @@ export default function Prototype() {
     });
 
   const dismiss = (group: string) => {
-    if (!window.confirm(`Togliere tutti i promemoria di “${group}”?`)) return;
+    if (!window.confirm(t(`Togliere tutti i promemoria di “${group}”?`, `Remove all reminders for “${groupLabel(group)}”?`))) return;
     update({ dues: dues.filter((d) => d.group !== group), tasks: tasks.filter((t) => t.group !== group), hidden: [...hidden, group] });
   };
 
@@ -88,16 +97,16 @@ export default function Prototype() {
 
   return (
     <div className="proto">
-      <nav aria-label="Schermate" className="tabs">
+      <nav aria-label={t("Schermate", "Screens")} className="tabs">
         {TABS.map((name) => (
           <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
-            <span>{name}</span>
+            <span>{tabName(name)}</span>
           </button>
         ))}
       </nav>
 
-      {tab === "Oggi" && title("Oggi")}
+      {tab === "Oggi" && title(t("Oggi", "Today"))}
       <div hidden={tab !== "Oggi"} className="proto">
         {account ? (
           <CalendarEvents
@@ -123,15 +132,20 @@ export default function Prototype() {
         ) : (
           <>
             <Today items={[]} tasks={tasks} areas={areas} dayName={dayName} actions={actions} />
-            <p className="muted">Accedi con Google per vedere gli eventi del tuo calendario.</p>
-            <button onClick={() => void signIn()}>Accedi con Google</button>
-            {status.startsWith("Accesso") && <p role="alert">{status}</p>}
+            <p className="muted">{t("Accedi con Google per vedere gli eventi del tuo calendario.", "Sign in with Google to see your calendar events.")}</p>
+            <button onClick={() => void signIn()}>{t("Accedi con Google", "Sign in with Google")}</button>
+            {status.startsWith(t("Accesso", "Sign-in")) && <p role="alert">{status}</p>}
           </>
         )}
       </div>
 
       <div hidden={tab !== "Opzioni"} className="proto">
-        <Settings account={account} status={status} />
+        <Settings
+          account={account}
+          status={status}
+          lang={lang}
+          onLang={(next) => update({ lang: next, tasks: translateTasks(tasks, plans, next) })}
+        />
         <Calendars
           areas={areas}
           value={state.calendarAreas ?? {}}
@@ -146,7 +160,7 @@ export default function Prototype() {
           onRemove={(id) => {
             const rest = Object.fromEntries(Object.entries(areas).filter(([key]) => key !== id));
             const target = Object.keys(rest)[0];
-            if (!window.confirm(`Eliminare “${areas[id].name}”? Ciò che contiene passa in “${rest[target].name}”.`)) return;
+            if (!window.confirm(t(`Eliminare “${areas[id].name}”? Ciò che contiene passa in “${rest[target].name}”.`, `Delete “${areas[id].name}”? Its contents move to “${rest[target].name}”.`))) return;
             const moved = <T extends { area: Area }>(x: T): T => (x.area === id ? { ...x, area: target } : x);
             update({
               areas: rest,

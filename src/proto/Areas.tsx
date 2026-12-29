@@ -1,6 +1,8 @@
 import React from "react";
 import type { AreaInfo, Areas as AreaMap } from "./data";
 
+import { t } from "./i18n";
+
 interface Props {
   areas: AreaMap;
   onChange: (id: string, info: AreaInfo) => void;
@@ -12,13 +14,13 @@ export default function Areas({ areas, onChange, onRemove }: Props) {
   const entries = Object.entries(areas);
   return (
     <section className="settings">
-      <h3>Aree</h3>
+      <h3>{t("Aree", "Areas")}</h3>
       <ul className="areas">
         {entries.map(([id, info]) => (
           <li key={id} className="entry">
-            <input type="color" aria-label={`Colore di ${info.name}`} value={info.color} onChange={(e) => onChange(id, { ...info, color: e.target.value })} />
-            <input aria-label={`Nome di ${info.name}`} value={info.name} onChange={(e) => onChange(id, { ...info, name: e.target.value })} />
-            <button aria-label={`Elimina ${info.name}`} disabled={entries.length === 1} onClick={() => onRemove(id)}>✕</button>
+            <input type="color" aria-label={t(`Colore di ${info.name}`, `Colour of ${info.name}`)} value={info.color} onChange={(e) => onChange(id, { ...info, color: e.target.value })} />
+            <input aria-label={t(`Nome di ${info.name}`, `Name of ${info.name}`)} value={info.name} onChange={(e) => onChange(id, { ...info, name: e.target.value })} />
+            <button aria-label={`${t("Elimina", "Delete")} ${info.name}`} disabled={entries.length === 1} onClick={() => onRemove(id)}>✕</button>
           </li>
         ))}
       </ul>
@@ -33,8 +35,8 @@ export default function Areas({ areas, onChange, onRemove }: Props) {
           input.value = "";
         }}
       >
-        <input name="name" aria-label="Nuova area" placeholder="Nuova area" />
-        <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
+        <input name="name" aria-label={t("Nuova area", "New area")} placeholder={t("Nuova area", "New area")} />
+        <button type="submit" style={{ flex: "none" }}>{t("Aggiungi", "Add")}</button>
       </form>
     </section>
   );

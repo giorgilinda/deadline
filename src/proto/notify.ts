@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/deadline";
+import { groupLabel } from "./i18n";
 import type { AppState } from "./state";
 
 export const DEFAULT_TIME = "19:00";
@@ -23,6 +24,6 @@ export function dueReminders(state: AppState, now: { date: string; time: string 
     const time = task.time ?? DEFAULT_TIME;
     const late = minutes(now.time) - minutes(time);
     if (task.done || addDays(state.savedOn, task.day) !== now.date || late < 0 || late > WINDOW_MINUTES) return [];
-    return [{ key: `${task.id}|${now.date}|${time}`, title: task.text, body: task.group, url: task.url }];
+    return [{ key: `${task.id}|${now.date}|${time}`, title: task.text, body: groupLabel(task.group, state.lang ?? "it"), url: task.url }];
   });
 }

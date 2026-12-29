@@ -1,5 +1,7 @@
 import type { CalendarEvent } from "@/lib/calendar";
 import { READY_LISTS, type Area } from "./data";
+import { t } from "./i18n";
+import { PROPOSALS, THINGS } from "./translate";
 import { leaveAt, mapsUrl, momentFor, type Anchors, type Mode, type When } from "./travel";
 
 export interface Reminder {
@@ -60,14 +62,16 @@ export const applyTemplate = (plan: Plan, template: Plan): Plan => ({
 export function suggestPlan(event: CalendarEvent): Plan {
   const title = event.title.toLowerCase();
   const has = (...words: string[]) => words.some((w) => title.includes(w));
-  const trip = has("viaggio", "volo", "vacanz", "gita");
+  const trip = has("viaggio", "volo", "vacanz", "gita", "trip", "flight", "holiday");
   const interview = has("colloquio", "interview");
-  const area: Area = trip ? "vacanze" : has("scuola", "picnic", "festa", "compleanno") ? "bambini" : interview ? "lavoro" : "progetti";
-  const bring = has("picnic") ? ["Coperta", "Bicchieri", "Piatti"] : has("compleanno") ? ["Regalo"] : has("festa") ? ["Piatti", "Bicchieri"] : interview ? ["CV"] : [];
+  const area: Area = trip ? "vacanze" : has("scuola", "picnic", "festa", "compleanno", "school", "party", "birthday") ? "bambini" : interview ? "lavoro" : "progetti";
+  const [blanket, cups, plates, present] = THINGS.map(([it, en]) => t(it, en));
+  const [see, tickets, company, answers] = PROPOSALS.map(([it, en]) => t(it, en));
+  const bring = has("picnic") ? [blanket, cups, plates] : has("compleanno", "birthday") ? [present] : has("festa", "party") ? [plates, cups] : interview ? ["CV"] : [];
   const todos = trip
-    ? [{ text: "Scegliere cosa vedere e fare", before: 21 }, { text: "Comprare i biglietti", before: 14 }]
+    ? [{ text: see, before: 21 }, { text: tickets, before: 14 }]
     : interview
-      ? [{ text: "Studiare l'azienda", before: 3 }, { text: "Preparare le risposte", before: 2 }]
+      ? [{ text: company, before: 3 }, { text: answers, before: 2 }]
       : [];
   return { area, bring, todos, place: event.place ?? "", mode: "driving", minutes: 20, margin: 10, online: looksOnline(event) };
 }
@@ -97,17 +101,17 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
   }));
   const anchors = anchorsOf(event, day, plan);
   if (list) {
-    if (day > 1) reminders.push({ key: "check", text: `Controllare di avere: ${list}`, day: before(3) });
-    reminders.push({ key: "prepare", text: `Preparare: ${list}`, day: before(1) });
+    if (day > 1) reminders.push({ key: "check", text: `${t("Controllare di avere", "Check you have")}: ${list}`, day: before(3) });
+    reminders.push({ key: "prepare", text: `${t("Preparare", "Get ready")}: ${list}`, day: before(1) });
   } else if (day > 0) {
-    reminders.push({ key: "tomorrow", text: `Domani: ${event.title}`, day: day - 1 });
+    reminders.push({ key: "tomorrow", text: `${t("Domani", "Tomorrow")}: ${event.title}`, day: day - 1 });
   }
   if (event.time && plan.place.trim() && !plan.online) {
     const leave = leaveAt(event.time, plan.minutes + plan.margin);
-    reminders.push({ key: "leave", text: `Uscire per: ${event.title}`, day: Math.max(0, day + leave.dayShift), time: leave.time, url: mapsUrl(plan.place, plan.mode) });
+    reminders.push({ key: "leave", text: `${t("Uscire per", "Leave for")}: ${event.title}`, day: Math.max(0, day + leave.dayShift), time: leave.time, url: mapsUrl(plan.place, plan.mode) });
   } else if (event.time) {
     const soon = leaveAt(event.time, 30);
-    reminders.push({ key: "soon", text: `Alle ${event.time}: ${event.title}`, day: Math.max(0, day + soon.dayShift), time: soon.time });
+    reminders.push({ key: "soon", text: `${t("Alle", "At")} ${event.time}: ${event.title}`, day: Math.max(0, day + soon.dayShift), time: soon.time });
   }
   return reminders.flatMap((r) => {
     const change = plan.changes?.[r.key];

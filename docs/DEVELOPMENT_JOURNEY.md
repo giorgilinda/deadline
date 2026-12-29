@@ -43,6 +43,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 | Departure notifications kept the old time after an event was rescheduled | Reminders were written once, when first switched on; time-based alerts are now realigned on every calendar refresh, leaving hand-edited ones alone |
 | Reminders for events that had been moved or cancelled still fired | Groups with no matching event are removed after a fresh, complete calendar read; a partial read or the offline copy never deletes anything |
 | Hand-added reminders for future days were easy to miss at the bottom | They now sit in "In arrivo" with the events, sorted by date; today's list is sorted by time |
+| Interface available in Italian only | Added English with a small two-string helper (no i18n library); already stored automatic reminders are rewritten when the language changes, keeping ticks and leaving user text alone |
 
 ## What I learned
 

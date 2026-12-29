@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { forgetCalendar, rememberToken } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { supabase } from "@/lib/supabase";
+import { t } from "./i18n";
 import { rebase, sampleState, withoutSamples, type AppState } from "./state";
 
 const KEY = "deadline-proto";
@@ -46,21 +47,21 @@ export function useSyncedState() {
   const save = useCallback(async (userId: string, data: AppState) => {
     if (!supabase) return;
     const { error } = await supabase.from("app_state").upsert({ user_id: userId, data, updated_at: new Date().toISOString() });
-    setStatus(error ? "Non sincronizzato: riproverò alla prossima modifica." : "Sincronizzato");
+    setStatus(error ? t("Non sincronizzato: riproverò alla prossima modifica.", "Not synced: I will retry at your next change.") : t("Sincronizzato", "Synced"));
   }, []);
 
   const pull = useCallback(async (userId: string) => {
     if (!supabase || timer.current) return;
     const { data, error } = await supabase.from("app_state").select("data").eq("user_id", userId).maybeSingle();
     if (error) {
-      setStatus("Non riesco a leggere i dati dell'account.");
+      setStatus(t("Non riesco a leggere i dati dell'account.", "I can't read your account data."));
       return;
     }
     const next = data ? rebase(data.data as AppState, toISODate(new Date())) : withoutSamples(readLocal());
     loadedFor.current = userId;
     setState(next);
     writeLocal(next);
-    if (data) setStatus("Sincronizzato");
+    if (data) setStatus(t("Sincronizzato", "Synced"));
     else await save(userId, next);
   }, [save]);
 
@@ -85,7 +86,7 @@ export function useSyncedState() {
     });
     // Se il ritorno da Google fallisce, il motivo va mostrato invece di restare in silenzio.
     void supabase.auth.initialize().then(({ error }) => {
-      if (error) setStatus(`Accesso non riuscito: ${error.message}`);
+      if (error) setStatus(`${t("Accesso non riuscito", "Sign-in failed")}: ${error.message}`);
     });
     return () => data.subscription.unsubscribe();
   }, []);

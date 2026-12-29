@@ -8,6 +8,7 @@ import EditForm from "./EditForm";
 import Today, { type TaskActions, type TodayEvent } from "./Today";
 import { anchorsOf, applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
 import { leaveAt, mapsUrl, type Mode, momentFor, whenLabel } from "./travel";
+import { getLang, t } from "./i18n";
 
 interface Props {
   calendarAreas: Record<string, string>;
@@ -33,7 +34,12 @@ interface Props {
   areas: Areas;
 }
 
-const MODES: Record<Mode, string> = { walking: "A piedi", driving: "In auto", transit: "Con i mezzi", bicycling: "In bici" };
+const modes = (): Record<Mode, string> => ({
+  walking: t("A piedi", "Walking"),
+  driving: t("In auto", "Driving"),
+  transit: t("Con i mezzi", "Public transport"),
+  bicycling: t("In bici", "Cycling"),
+});
 
 const readCache = (): CalendarEvent[] | null => {
   try {
@@ -53,10 +59,10 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
   const response = await fetch("/api/suggest", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify({ title, description, place, date, time, daysAway, areas: Object.entries(areas).map(([id, a]) => ({ id, name: a.name })) }),
+    body: JSON.stringify({ title, description, place, date, time, daysAway, lang: getLang(), areas: Object.entries(areas).map(([id, a]) => ({ id, name: a.name })) }),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? "L'AI non risponde.");
+  if (!response.ok) throw new Error(body.error ?? t("L'AI non risponde.", "The AI is not responding."));
   return body;
 }
 
@@ -78,11 +84,11 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
       setReadFor(chosen);
       setEvents(next);
       localStorage.setItem(EVENTS_CACHE, JSON.stringify(next));
-      setMessage("Aggiornato dal calendario.");
+      setMessage(t("Aggiornato dal calendario.", "Updated from your calendar."));
     } catch (error) {
       // Permesso mancante o scaduto: al prossimo clic si richiede di nuovo a Google.
       if (/scope|credential/i.test((error as Error).message)) forgetToken();
-      setMessage(`Non riesco a leggere il calendario: ${(error as Error).message}`);
+      setMessage(`${t("Non riesco a leggere il calendario", "I can't read the calendar")}: ${(error as Error).message}`);
     }
   }, [chosen]);
 
@@ -172,7 +178,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
     try {
       const { area, bring, todos } = await askAI(event, day, areas);
       onPlan(key, { ...plan, area: areas[area] ? area : plan.area, bring, todos });
-      setAiNote((n) => ({ ...n, [event.id]: "Proposta dell'AI: controllala, poi attiva i promemoria." }));
+      setAiNote((n) => ({ ...n, [event.id]: t("Proposta dell'AI: controllala, poi attiva i promemoria.", "AI suggestion: check it, then switch the reminders on.") }));
     } catch (error) {
       setAiNote((n) => ({ ...n, [event.id]: (error as Error).message }));
     }
@@ -202,12 +208,12 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
         return (
           <>
             <button disabled={asking === event.id} onClick={() => void suggest(key, plan, event, day)}>
-              {asking === event.id ? "Ci penso…" : "Suggerisci con l'AI"}
+              {asking === event.id ? t("Ci penso…", "Thinking…") : t("Suggerisci con l'AI", "Suggest with AI")}
             </button>
-            <p className="muted" role="status">{aiNote[event.id]?.startsWith("Modello") ? "" : aiNote[event.id]}</p>
+            <p className="muted" role="status">{aiNote[event.id]?.startsWith(t("Modello", "Template")) ? "" : aiNote[event.id]}</p>
 
             <label className="field">
-              Usa un modello
+              {t("Usa un modello", "Use a template")}
               <select
                 value=""
                 onChange={(e) => {
@@ -215,7 +221,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                   if (saved) set(applyTemplate(plan, saved));
                 }}
               >
-                <option value="">Scegli…</option>
+                <option value="">{t("Scegli…", "Choose…")}</option>
                 {Object.keys(templates).map((k) => <option key={k} value={k}>{label(k)}</option>)}
               </select>
             </label>
@@ -227,26 +233,26 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
               </select>
             </label>
 
-            <h3>Cosa porti?</h3>
+            <h3>{t("Cosa porti?", "What are you bringing?")}</h3>
             <ul className="plain">
               {plan.bring.map((item) => (
                 <li key={item} className="entry">
                   {item}
-                  <button aria-label={`Togli ${item}`} onClick={() => set({ bring: plan.bring.filter((b) => b !== item) })}>✕</button>
+                  <button aria-label={`${t("Togli", "Remove")} ${item}`} onClick={() => set({ bring: plan.bring.filter((b) => b !== item) })}>✕</button>
                 </li>
               ))}
             </ul>
             <form className="row" onSubmit={(e) => addOnEnter(e, (text) => !plan.bring.includes(text) && set({ bring: [...plan.bring, text] }))}>
-              <input name="text" aria-label="Aggiungi una cosa da portare" placeholder="Es. coperta" />
-              <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
+              <input name="text" aria-label={t("Aggiungi una cosa da portare", "Add something to bring")} placeholder={t("Es. coperta", "E.g. blanket")} />
+              <button type="submit" style={{ flex: "none" }}>{t("Aggiungi", "Add")}</button>
             </form>
 
-            <h3>Da fare prima</h3>
+            <h3>{t("Da fare prima", "To do beforehand")}</h3>
             <ul className="plain">
               {plan.todos.map((todo) => (
                 <li key={todo.text} className="entry">
-                  <span>{todo.text} <small>{todo.when ? whenLabel(todo.when, todo.early) : `${todo.before} giorni prima${todo.time ? ` alle ${todo.time}` : ""}`}</small></span>
-                  <button aria-label={`Togli ${todo.text}`} onClick={() => set({ todos: plan.todos.filter((t) => t.text !== todo.text) })}>✕</button>
+                  <span>{todo.text} <small>{todo.when ? whenLabel(todo.when, todo.early) : `${todo.before} ${t("giorni prima", "days before")}${todo.time ? ` ${t("alle", "at")} ${todo.time}` : ""}`}</small></span>
+                  <button aria-label={`${t("Togli", "Remove")} ${todo.text}`} onClick={() => set({ todos: plan.todos.filter((x) => x.text !== todo.text) })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -263,43 +269,43 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             {event.time && (
               <label className="check">
                 <input type="checkbox" checked={Boolean(plan.online)} onChange={(e) => set({ online: e.target.checked })} />
-                È online o non serve spostarsi
+                {t("È online o non serve spostarsi", "Online, or no travel needed")}
               </label>
             )}
 
             {event.time && !plan.online && (
               <>
-                <h3>Come arrivare</h3>
+                <h3>{t("Come arrivare", "Getting there")}</h3>
                 <div className="fields">
                   <label className="field wide">
-                    Dove
-                    <input value={plan.place} onChange={(e) => set({ place: e.target.value })} placeholder="Indirizzo o nome del posto" />
+                    {t("Dove", "Where")}
+                    <input value={plan.place} onChange={(e) => set({ place: e.target.value })} placeholder={t("Indirizzo o nome del posto", "Address or place name")} />
                   </label>
                   <label className="field wide">
-                    Come
+                    {t("Come", "How")}
                     <select value={plan.mode} onChange={(e) => set({ mode: e.target.value as Mode })}>
-                      {Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      {Object.entries(modes()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                   </label>
                   <label className="field">
-                    Minuti di strada
+                    {t("Minuti di strada", "Travel minutes")}
                     <input type="number" min={0} value={plan.minutes} onChange={(e) => set({ minutes: Math.max(0, Number(e.target.value) || 0) })} />
                   </label>
                   <label className="field">
-                    Margine (min)
+                    {t("Margine (min)", "Buffer (min)")}
                     <input type="number" min={0} value={plan.margin} onChange={(e) => set({ margin: Math.max(0, Number(e.target.value) || 0) })} />
                   </label>
                 </div>
                 {plan.place.trim() && leave && (
                   <p className="leave">
-                    Esci alle <b>{leave.time}</b>
-                    <a className="maps" href={mapsUrl(plan.place, plan.mode)} target="_blank" rel="noreferrer noopener">Controlla il percorso in Google Maps ↗</a>
+                    {t("Esci alle", "Leave at")} <b>{leave.time}</b>
+                    <a className="maps" href={mapsUrl(plan.place, plan.mode)} target="_blank" rel="noreferrer noopener">{t("Controlla il percorso in Google Maps", "Check the route in Google Maps")} ↗</a>
                   </p>
                 )}
               </>
             )}
 
-            <h3>Ti ricorderò</h3>
+            <h3>{t("Ti ricorderò", "I will remind you")}</h3>
             <ol className="timeline">
               {[...reminders].sort((a, b) => a.day - b.day).map((r) => {
                 const task = tasks.find((t) => t.id === `${group}-${r.text}`);
@@ -327,7 +333,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                 return (
                   <li key={r.key} className="entry">
                     <div>
-                      <small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>
+                      <small>{dayName(r.day)} · {t("ore", "at")} {r.time ?? "19:00"}</small>
                       {task ? (
                         <label className="check">
                           <input type="checkbox" checked={task.done} onChange={() => actions.onToggle(task.id)} />
@@ -336,8 +342,8 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                       ) : text}
                     </div>
                     <span className="tools">
-                      <button aria-label={`Modifica ${r.text}`} onClick={() => setEditing(id)}>✎</button>
-                      <button aria-label={`Elimina ${r.text}`} onClick={() => change(r.key, { off: true })}>✕</button>
+                      <button aria-label={`${t("Modifica", "Edit")} ${r.text}`} onClick={() => setEditing(id)}>✎</button>
+                      <button aria-label={`${t("Elimina", "Delete")} ${r.text}`} onClick={() => change(r.key, { off: true })}>✕</button>
                     </span>
                   </li>
                 );
@@ -345,29 +351,29 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             </ol>
             {removed.length > 0 && (
               <button onClick={() => set({ changes: Object.fromEntries(Object.entries(plan.changes ?? {}).filter(([, c]) => !c.off)) })}>
-                Ripristina eliminati ({removed.length})
+                {t("Ripristina eliminati", "Restore deleted")} ({removed.length})
               </button>
             )}
             {!added.includes(group) && (
               <button className="confirm" disabled={reminders.length === 0} onClick={() => onConfirm([{ group, area: plan.area, day, reminders, anchors: anchorsOf(event, day, plan) }])}>
-                Attiva questi promemoria
+                {t("Attiva questi promemoria", "Switch these reminders on")}
               </button>
             )}
             <button
               onClick={() => {
-                const name = window.prompt("Nome del modello", event.title)?.trim();
+                const name = window.prompt(t("Nome del modello", "Template name"), event.title)?.trim();
                 if (!name) return;
                 const id = titleKey(name);
-                if (templates[id] && !window.confirm(`Il modello “${label(id)}” esiste già: sostituirlo?`)) return;
+                if (templates[id] && !window.confirm(t(`Il modello “${label(id)}” esiste già: sostituirlo?`, `Template “${label(id)}” already exists: replace it?`))) return;
                 onTemplate(id, templateFrom(plan, day, reminders, tasks.filter((t) => t.group === group), removedOf(group)));
-                setAiNote((n) => ({ ...n, [event.id]: `Modello “${label(id)}” salvato.` }));
+                setAiNote((n) => ({ ...n, [event.id]: t(`Modello “${label(id)}” salvato.`, `Template “${label(id)}” saved.`) }));
               }}
             >
-              Crea modello da questo evento
+              {t("Crea modello da questo evento", "Create a template from this event")}
             </button>
-            <p className="muted" role="status">{aiNote[event.id]?.startsWith("Modello") ? aiNote[event.id] : ""}</p>
+            <p className="muted" role="status">{aiNote[event.id]?.startsWith(t("Modello", "Template")) ? aiNote[event.id] : ""}</p>
             {added.includes(group) && (
-              <button onClick={() => onDismiss(group)}>Non mi servono promemoria per questo evento</button>
+              <button onClick={() => onDismiss(group)}>{t("Non mi servono promemoria per questo evento", "No reminders needed for this event")}</button>
             )}
           </>
         );
@@ -375,11 +381,11 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   return (
     <>
-      {(!events || message.startsWith("Non riesco")) && <button onClick={refresh}>Collega Google Calendar</button>}
-      {message.startsWith("Non riesco") && <p className="muted" role="alert">{message}</p>}
+      {(!events || message.startsWith(t("Non riesco", "I can't"))) && <button onClick={refresh}>{t("Collega Google Calendar", "Connect Google Calendar")}</button>}
+      {message.startsWith(t("Non riesco", "I can't")) && <p className="muted" role="alert">{message}</p>}
       <Today items={shown} tasks={tasks} areas={areas} dayName={dayName} actions={actions} renderEditor={editor} />
-      {events && <button onClick={refresh}>Aggiorna dal calendario</button>}
-      <p className="muted" role="status">{message.startsWith("Non riesco") ? "" : message}</p>
+      {events && <button onClick={refresh}>{t("Aggiorna dal calendario", "Refresh from calendar")}</button>}
+      <p className="muted" role="status">{message.startsWith(t("Non riesco", "I can't")) ? "" : message}</p>
     </>
   );
 }

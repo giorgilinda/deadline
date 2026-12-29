@@ -4,6 +4,7 @@ import { areaInfo, type Areas, type Task } from "./data";
 import EditForm, { type Edited } from "./EditForm";
 import { anchorsOf, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, whenLabel } from "./travel";
+import { groupLabel, t as tr } from "./i18n";
 
 export interface TodayEvent {
   event: ShownEvent;
@@ -43,7 +44,7 @@ const readPacked = (): string[] => {
 /** "Esci alle …" e "Alle …" sono avvisi, non cose da spuntare. */
 const isStep = (t: Task) => t.key !== "leave" && t.key !== "soon";
 
-const inDays = (day: number) => (day === 0 ? "Oggi" : day === 1 ? "Domani" : `Fra ${day} giorni`);
+const inDays = (day: number) => (day === 0 ? tr("Oggi", "Today") : day === 1 ? tr("Domani", "Tomorrow") : tr(`Fra ${day} giorni`, `In ${day} days`));
 
 /** La schermata principale: cosa fare oggi, il prossimo impegno e le tappe di ogni evento. */
 export default function Today({ items, tasks, areas, dayName, actions, renderEditor }: Props) {
@@ -99,14 +100,14 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
         </label>
         <span className="tools">
           {extra}
-          <button aria-label={`Modifica ${t.text}`} onClick={() => setEditingTask(t.id)}>✎</button>
-          <button aria-label={`Elimina ${t.text}`} onClick={() => actions.onDelete(t)}>✕</button>
+          <button aria-label={`${tr("Modifica", "Edit")} ${t.text}`} onClick={() => setEditingTask(t.id)}>✎</button>
+          <button aria-label={`${tr("Elimina", "Delete")} ${t.text}`} onClick={() => actions.onDelete(t)}>✕</button>
         </span>
       </li>
     );
 
   const bag = (i: TodayEvent) => i.plan.bring.length > 0 && (
-    <div className="bag" aria-label="Da portare">
+    <div className="bag" aria-label={tr("Da portare", "To bring")}>
       {i.plan.bring.map((b) => {
         const id = `${i.group}:${b}`;
         return <button key={b} aria-pressed={packed.includes(id)} onClick={() => pack(id)}>{packed.includes(id) ? "✓ " : ""}{b}</button>;
@@ -119,8 +120,8 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
 
   const route = (i: TodayEvent) => i.plan.place.trim() && !i.plan.online && (
     <a className="route" href={mapsUrl(i.plan.place, i.plan.mode)} target="_blank" rel="noreferrer noopener">
-      <span>📍 {i.plan.place}<small>{i.plan.minutes} min di strada previsti</small></span>
-      <b>Percorso ↗</b>
+      <span>📍 {i.plan.place}<small>{i.plan.minutes} {tr("min di strada previsti", "min expected travel")}</small></span>
+      <b>{tr("Percorso", "Directions")} ↗</b>
     </a>
   );
 
@@ -130,8 +131,8 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
     return (
       <ul className="stages">
         {steps.map((t) => step(t, `${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`))}
-        {leave && <li className="step"><span>Uscire alle {leave.time}<small>{dayName(Math.max(0, i.day + leave.dayShift))}</small></span></li>}
-        {steps.length === 0 && !leave && <li className="step"><span className="muted">Niente da preparare.</span></li>}
+        {leave && <li className="step"><span>{tr("Uscire alle", "Leave at")} {leave.time}<small>{dayName(Math.max(0, i.day + leave.dayShift))}</small></span></li>}
+        {steps.length === 0 && !leave && <li className="step"><span className="muted">{tr("Niente da preparare.", "Nothing to prepare.")}</span></li>}
       </ul>
     );
   };
@@ -139,7 +140,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
   const edit = (i: TodayEvent) => renderEditor && (
     <>
       <button aria-expanded={editingEvent === i.group} onClick={() => setEditingEvent(editingEvent === i.group ? "" : i.group)}>
-        {editingEvent === i.group ? "Chiudi le modifiche" : "✎ Modifica evento"}
+        {editingEvent === i.group ? tr("Chiudi le modifiche", "Close editing") : tr("✎ Modifica evento", "✎ Edit event")}
       </button>
       {editingEvent === i.group && <div className="editor">{renderEditor(i)}</div>}
     </>
@@ -173,28 +174,28 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
   ].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
   const leave = next && leaving(next);
   const hero = next && (
-    <section className="next" aria-label="Prossimo impegno">
-      <small>Prossimo impegno</small>
+    <section className="next" aria-label={tr("Prossimo impegno", "Next up")}>
+      <small>{tr("Prossimo impegno", "Next up")}</small>
       <h2>{next.event.title}</h2>
       {next.day === 0 ? (
         <>
-          {leave ? <p className="big">Esci alle {leave.time}</p> : next.event.time && <p className="big">Alle {next.event.time}</p>}
-          {leave && <p>appuntamento alle {next.event.time}</p>}
+          {leave ? <p className="big">{tr("Esci alle", "Leave at")} {leave.time}</p> : next.event.time && <p className="big">{tr("Alle", "At")} {next.event.time}</p>}
+          {leave && <p>{tr("appuntamento alle", "appointment at")} {next.event.time}</p>}
         </>
       ) : (
         // Non è oggi: il giorno va detto prima e più grande dell'ora.
         <>
           <p className="big">{inDays(next.day)}</p>
           <p>
-            {next.day > 1 ? `${dayName(next.day)} · ` : ""}{next.event.time ? `alle ${next.event.time}` : "tutto il giorno"}
-            {leave ? ` · uscire alle ${leave.time}` : ""}
+            {next.day > 1 ? `${dayName(next.day)} · ` : ""}{next.event.time ? `${tr("alle", "at")} ${next.event.time}` : tr("tutto il giorno", "all day")}
+            {leave ? ` · ${tr("uscire alle", "leave at")} ${leave.time}` : ""}
           </p>
         </>
       )}
       {route(next)}
       {bag(next)}
       <details>
-        <summary>Tappe e modifiche</summary>
+        <summary>{tr("Tappe e modifiche", "Steps and changes")}</summary>
         {stages(next)}
         {edit(next)}
       </details>
@@ -205,11 +206,11 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
     <>
       {next?.day === 0 && hero}
 
-      <h3>Da fare oggi</h3>
-      {todo.length === 0 && <p className="muted">Niente da preparare oggi.</p>}
+      <h3>{tr("Da fare oggi", "To do today")}</h3>
+      {todo.length === 0 && <p className="muted">{tr("Niente da preparare oggi.", "Nothing to prepare today.")}</p>}
       <ul>
-        {todo.map((t) => step(t, `${t.day < 0 ? "In ritardo · " : ""}${t.time ? `${t.time} · ` : ""}${t.group}`, !t.done && (
-          <button onClick={() => actions.onTomorrow(t.id)}>Domani</button>
+        {todo.map((t) => step(t, `${t.day < 0 ? tr("In ritardo · ", "Overdue · ") : ""}${t.time ? `${t.time} · ` : ""}${groupLabel(t.group)}`, !t.done && (
+          <button onClick={() => actions.onTomorrow(t.id)}>{tr("Domani", "Tomorrow")}</button>
         )))}
       </ul>
 
@@ -217,9 +218,9 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
 
       {coming.length > 0 && (
         <>
-          <h3>In arrivo <small>tocca un evento per le tappe</small></h3>
+          <h3>{tr("In arrivo", "Coming up")} <small>{tr("tocca un evento per le tappe", "tap an event for its steps")}</small></h3>
           {(all ? coming : coming.slice(0, 8)).map((c) => c.node())}
-          {!all && coming.length > 8 && <button onClick={() => setAll(true)}>Mostra tutti ({coming.length})</button>}
+          {!all && coming.length > 8 && <button onClick={() => setAll(true)}>{tr("Mostra tutti", "Show all")} ({coming.length})</button>}
         </>
       )}
     </>

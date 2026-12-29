@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 
+import { t } from "./i18n";
+
 /** Evento di Chrome che permette di proporre l'installazione da un pulsante nostro. */
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>;
@@ -30,7 +32,7 @@ export default function InstallButton() {
     <section className="settings">
       <h3>App</h3>
       {/* La proposta si può usare una volta sola. */}
-      <button onClick={() => void prompt.prompt().finally(() => setPrompt(null))}>Installa l&apos;app</button>
+      <button onClick={() => void prompt.prompt().finally(() => setPrompt(null))}>{t("Installa l'app", "Install the app")}</button>
     </section>
   );
 }

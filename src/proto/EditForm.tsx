@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
-import { momentFor, WHEN_LABEL, type Anchors, type When } from "./travel";
+import { momentFor, type Anchors, type When } from "./travel";
+import { t } from "./i18n";
 
 export interface Edited {
   text: string;
@@ -53,29 +54,29 @@ export default function EditForm({ text, day, time, when, early, anchors, onSave
         }
       }}
     >
-      <input name="text" aria-label="Testo" defaultValue={text} placeholder="Es. comprare i biglietti" required />
+      <input name="text" aria-label={t("Testo", "Text")} defaultValue={text} placeholder={t("Es. comprare i biglietti", "E.g. buy the tickets")} required />
       {anchors && (
-        <select aria-label="Quando" value={chosen} onChange={(e) => setChosen(e.target.value as When | "")}>
-          <option value="">In un giorno e ora precisi</option>
-          <option value="event">{"A" + WHEN_LABEL.event.slice(1)}</option>
-          {anchors.leave && <option value="leave">{"A" + WHEN_LABEL.leave.slice(1)} ({anchors.leave.time})</option>}
+        <select aria-label={t("Quando", "When")} value={chosen} onChange={(e) => setChosen(e.target.value as When | "")}>
+          <option value="">{t("In un giorno e ora precisi", "On a specific day and time")}</option>
+          <option value="event">{t("All'ora dell'evento", "At the event time")}</option>
+          {anchors.leave && <option value="leave">{t("All'ora di uscita", "At departure time")} ({anchors.leave.time})</option>}
         </select>
       )}
       {anchor?.time && (
         <label className="field">
-          Anticipo in minuti{moment?.time ? ` (alle ${moment.time})` : ""}
+          {t("Anticipo in minuti", "Minutes in advance")}{moment?.time ? ` (${t("alle", "at")} ${moment.time})` : ""}
           <input type="number" min={0} step={5} value={minutes} onChange={(e) => setMinutes(Math.max(0, Number(e.target.value) || 0))} />
         </label>
       )}
       {!anchor && (
         <div className="row">
-          <input name="date" type="date" aria-label="Giorno" min={today} defaultValue={addDays(today, Math.max(0, day))} required />
-          <input name="time" type="time" aria-label="Ora" defaultValue={time} />
+          <input name="date" type="date" aria-label={t("Giorno", "Day")} min={today} defaultValue={addDays(today, Math.max(0, day))} required />
+          <input name="time" type="time" aria-label={t("Ora", "Time")} defaultValue={time} />
         </div>
       )}
       <div className="row">
-        <button type="submit">{onCancel ? "Salva" : "Aggiungi"}</button>
-        {onCancel && <button type="button" onClick={onCancel}>Annulla</button>}
+        <button type="submit">{onCancel ? t("Salva", "Save") : t("Aggiungi", "Add")}</button>
+        {onCancel && <button type="button" onClick={onCancel}>{t("Annulla", "Cancel")}</button>}
       </div>
     </form>
   );

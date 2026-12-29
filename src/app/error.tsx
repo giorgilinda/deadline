@@ -33,15 +33,15 @@ export default function GlobalError({
     <div className={styles.container}>
       <div className={styles.card}>
         <p className={styles.emoji}>⚠️</p>
-        <h1 className={styles.title}>Qualcosa è andato storto</h1>
+        <h1 className={styles.title}>Qualcosa è andato storto · Something went wrong</h1>
         <p className={styles.message}>
-          Errore imprevisto. Riprova più tardi.
+          Errore imprevisto. Riprova più tardi. / Unexpected error. Please try again later.
         </p>
         {error.digest && (
           <p className={styles.digest}>ID errore: {error.digest}</p>
         )}
         <button className={styles.button} onClick={reset}>
-          Riprova
+          Riprova · Retry
         </button>
       </div>
     </div>

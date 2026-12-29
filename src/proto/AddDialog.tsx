@@ -2,6 +2,8 @@ import React, { useRef, useState } from "react";
 import { toISODate } from "@/lib/deadline";
 import { knownArea, type Area, type Areas, type Task } from "./data";
 
+import { t } from "./i18n";
+
 interface Props {
   areas: Areas;
   onTask: (task: Pick<Task, "text" | "area" | "day" | "time">) => void;
@@ -30,22 +32,22 @@ export default function AddDialog({ areas, onTask }: Props) {
 
   return (
     <>
-      <button className="add" onClick={() => ref.current?.showModal()}>+ Aggiungi</button>
-      <dialog ref={ref} className="addbox" aria-label="Aggiungi">
+      <button className="add" onClick={() => ref.current?.showModal()}>+ {t("Aggiungi", "Add")}</button>
+      <dialog ref={ref} className="addbox" aria-label={t("Aggiungi", "Add")}>
         <form onSubmit={submit}>
           <div className="row">
-            <b>Ricordami</b>
-            <button type="button" aria-label="Chiudi" style={{ flex: "none" }} onClick={() => ref.current?.close()}>✕</button>
+            <b>{t("Ricordami", "Remind me")}</b>
+            <button type="button" aria-label={t("Chiudi", "Close")} style={{ flex: "none" }} onClick={() => ref.current?.close()}>✕</button>
           </div>
-          <input aria-label="Nome" placeholder="Che cosa?" value={text} onChange={(e) => setText(e.target.value)} required />
+          <input aria-label={t("Nome", "Name")} placeholder={t("Che cosa?", "What?")} value={text} onChange={(e) => setText(e.target.value)} required />
           <select aria-label="Area" value={area} onChange={(e) => setArea(e.target.value)}>
             {Object.entries(areas).map(([id, a]) => <option key={id} value={id}>{a.name}</option>)}
           </select>
           <div className="row">
-            <input type="date" aria-label="Giorno" min={today} value={date} onChange={(e) => setDate(e.target.value)} />
-            <input type="time" aria-label="Ora (facoltativa)" value={time} onChange={(e) => setTime(e.target.value)} />
+            <input type="date" aria-label={t("Giorno", "Day")} min={today} value={date} onChange={(e) => setDate(e.target.value)} />
+            <input type="time" aria-label={t("Ora (facoltativa)", "Time (optional)")} value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
-          <button type="submit">Aggiungi</button>
+          <button type="submit">{t("Aggiungi", "Add")}</button>
         </form>
       </dialog>
     </>

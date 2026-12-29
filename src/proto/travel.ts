@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /** Ora di uscita e link a Google Maps. Il link non richiede chiavi API. */
 
 export type Mode = "walking" | "driving" | "transit" | "bicycling";
@@ -20,7 +22,8 @@ export interface Anchors {
   leave?: Moment;
 }
 
-export const WHEN_LABEL: Record<When, string> = { event: "all'ora dell'evento", leave: "all'ora di uscita" };
+export const whenName = (when: When) =>
+  when === "event" ? t("all'ora dell'evento", "at the event time") : t("all'ora di uscita", "at departure time");
 
 export const leaveAt = (arriveBy: string, minutesBefore: number): { time: string; dayShift: number } => {
   const [h, m] = arriveBy.split(":").map(Number);
@@ -40,4 +43,4 @@ export function momentFor(anchors: Anchors, when: When, early = 0): Moment {
 }
 
 export const whenLabel = (when: When, early?: number) =>
-  early ? `${early} min prima ${when === "event" ? "dell'evento" : "dell'uscita"}` : WHEN_LABEL[when];
+  early ? `${early} min ${when === "event" ? t("prima dell'evento", "before the event") : t("prima dell'uscita", "before leaving")}` : whenName(when);
