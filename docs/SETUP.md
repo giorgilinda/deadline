@@ -35,3 +35,38 @@ In **Settings > Environment Variables** del progetto `deadline` aggiungi, per Pr
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: la chiave pubblica ("publishable" o "anon"). **Non** quella "secret" o "service_role".
 
 Poi serve un nuovo deploy perché le variabili abbiano effetto.
+
+# Notifiche ad app chiusa
+
+L'invio parte da Supabase ogni 5 minuti e deve raggiungere l'app: serve un indirizzo pubblico. Le anteprime di Vercel richiedono il login, quindi va usata la versione di produzione.
+
+## 1. Genera le chiavi (sul tuo computer)
+
+Chiavi per le notifiche:
+
+```powershell
+npx web-push generate-vapid-keys
+```
+
+Segreto per l'invio programmato:
+
+```powershell
+[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+```
+
+## 2. Variabili su Vercel (Production)
+
+- `NEXT_PUBLIC_VAPID_PUBLIC_KEY`: la "Public Key"
+- `VAPID_PRIVATE_KEY`: la "Private Key"
+- `CRON_SECRET`: il segreto generato
+- `SUPABASE_SERVICE_ROLE_KEY`: in Supabase, **Project Settings > API keys**, la chiave segreta (`sb_secret_...` o "service_role")
+
+Le ultime tre sono segrete: non vanno mai in una variabile che inizia con `NEXT_PUBLIC_`, né in chat o su GitHub. Dopo averle aggiunte serve un nuovo deploy.
+
+## 3. Database
+
+In Supabase, **SQL Editor**: apri `supabase/notifications.sql`, sostituisci `INDIRIZZO-APP` e `IL-TUO-CRON-SECRET`, poi eseguilo.
+
+## 4. Sul telefono
+
+Su iPhone apri l'app in Safari, **Condividi > Aggiungi alla schermata Home**, e aprila da lì. Poi accedi e premi **Attiva le notifiche**.
