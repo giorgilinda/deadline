@@ -69,4 +69,16 @@ In Supabase, **SQL Editor**: apri `supabase/notifications.sql`, sostituisci `IND
 
 ## 4. Sul telefono
 
+Su Android apri l'app in Chrome, accedi e premi **Attiva le notifiche**. Per averla come app: menu ⋮ > **Installa app** (o **Aggiungi a schermata Home**).
+
 Su iPhone apri l'app in Safari, **Condividi > Aggiungi alla schermata Home**, e aprila da lì. Poi accedi e premi **Attiva le notifiche**.
+
+# Suggerimenti con l'AI
+
+Il pulsante **Suggerisci con l'AI** invia titolo, descrizione, luogo e data dell'evento ad Anthropic (modello Claude Opus 5.6). Ogni richiesta si paga sul tuo account API: indicativamente pochi centesimi o meno.
+
+1. In [Claude Console](https://platform.claude.com) crea una chiave API e aggiungi del credito (l'abbonamento a claude.ai non vale per le API, salvo i crediti inclusi in alcuni piani).
+2. Su Vercel (Production) aggiungi:
+   - `ANTHROPIC_API_KEY`: la chiave (segreta)
+   - `AI_ALLOWED_EMAILS`: l'indirizzo Google con cui accedi (più indirizzi separati da virgola)
+3. Fai un nuovo deploy.

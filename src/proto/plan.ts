@@ -12,6 +12,8 @@ export interface Plan {
   mode: Mode;
   minutes: number;
   margin: number;
+  /** Modello: si attiva da solo sugli eventi con lo stesso nome. */
+  auto?: boolean;
 }
 
 /** Proposta iniziale in base al titolo dell'evento. */

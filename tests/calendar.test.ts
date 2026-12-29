@@ -1,4 +1,4 @@
-import { toEvents } from "../src/lib/calendar";
+import { tidy, toEvents } from "../src/lib/calendar";
 import { planReminders, suggestPlan } from "../src/proto/plan";
 
 describe("eventi dal calendario", () => {
@@ -21,5 +21,16 @@ describe("eventi dal calendario", () => {
     const reminders = planReminders(event, 10, plan);
     expect(reminders.map((r) => r.day)).toEqual([7, 9, 10]);
     expect(reminders[2].time).toBe("15:30");
+  });
+});
+
+describe("doppioni e ricorrenze", () => {
+  it("unisce le copie e tiene solo la prossima data di una serie", () => {
+    const shown = tidy([
+      { id: "1", title: "Nuoto", date: "2027-01-05", time: "17:00", series: "n" },
+      { id: "2", title: "nuoto ", date: "2027-01-05", time: "17:00" },
+      { id: "3", title: "Nuoto", date: "2027-01-12", time: "17:00", series: "n" },
+    ]);
+    expect(shown.map((e) => [e.id, e.more])).toEqual([["1", 1]]);
   });
 });

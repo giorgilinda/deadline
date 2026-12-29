@@ -9,7 +9,7 @@ import { useSyncedState } from "./useSyncedState";
 import type { AppState } from "./state";
 import Events, { type Reminder } from "./Events";
 import AddDialog from "./AddDialog";
-import CalendarEvents from "./CalendarEvents";
+import CalendarEvents, { type Confirmation } from "./CalendarEvents";
 import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
@@ -102,15 +102,23 @@ export default function Prototype() {
   // Primo venerdì ad almeno 5 giorni da oggi, per avere tempo di prepararsi.
   const fridayDay = ((5 - new Date().getDay() + 7 - 5) % 7) + 5;
 
-  const confirmEvent = (group: string, area: Area, day: number, reminders: Reminder[]) => {
+  const confirmEvents = (list: Confirmation[]) => {
     // Riattivare sostituisce i promemoria del gruppo, mantenendo quelli già fatti.
-    const done = new Set(tasks.filter((t) => t.group === group && t.done).map((t) => t.text));
-    setDues([...dues.filter((d) => d.group !== group), { group, area, day }]);
-    setTasks([
-      ...tasks.filter((t) => t.group !== group),
-      ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.text) })),
-    ]);
+    let nextTasks = tasks;
+    let nextDues = dues;
+    for (const { group, area, day, reminders } of list) {
+      const done = new Set(nextTasks.filter((t) => t.group === group && t.done).map((t) => t.text));
+      nextDues = [...nextDues.filter((d) => d.group !== group), { group, area, day }];
+      nextTasks = [
+        ...nextTasks.filter((t) => t.group !== group),
+        ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.text) })),
+      ];
+    }
+    update({ dues: nextDues, tasks: nextTasks });
   };
+
+  const confirmEvent = (group: string, area: Area, day: number, reminders: Reminder[]) =>
+    confirmEvents([{ group, area, day, reminders }]);
 
   const today = shown.filter((t) => t.day === 0 || (t.day < 0 && !t.done)).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
   const tomorrow = shown.filter((t) => t.day === 1);
@@ -145,7 +153,7 @@ export default function Prototype() {
             onPlan={(id, plan) => update({ plans: { ...state.plans, [id]: plan } })}
             dayName={dayName}
             added={dues.map((d) => d.group)}
-            onConfirm={confirmEvent}
+            onConfirm={confirmEvents}
           />
         ) : (
           <Events fridayDay={fridayDay} dayName={dayName} added={dues.map((d) => d.group)} onConfirm={confirmEvent} />

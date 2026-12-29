@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, type CalendarEvent } from "@/lib/calendar";
+import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
-import { signIn } from "@/lib/supabase";
+import { signIn, supabase } from "@/lib/supabase";
 import { AREAS, type Area } from "./data";
 import type { Reminder } from "./Events";
 import { planReminders, suggestPlan, type Plan } from "./plan";
@@ -12,7 +12,14 @@ interface Props {
   onPlan: (id: string, plan: Plan) => void;
   dayName: (day: number) => string;
   added: string[];
-  onConfirm: (group: string, area: Area, day: number, reminders: Reminder[]) => void;
+  onConfirm: (list: Confirmation[]) => void;
+}
+
+export interface Confirmation {
+  group: string;
+  area: Area;
+  day: number;
+  reminders: Reminder[];
 }
 
 const MODES: Record<Mode, string> = { walking: "A piedi", driving: "In auto", transit: "Con i mezzi", bicycling: "In bici" };
@@ -24,6 +31,23 @@ const readCache = (): CalendarEvent[] | null => {
     return null;
   }
 };
+
+const groupOf = (event: CalendarEvent) =>
+  `${event.title} · ${new Date(`${event.date}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`;
+
+/** Chiede all'AI cosa preparare; titolo e descrizione dell'evento vengono inviati ad Anthropic. */
+async function askAI(event: CalendarEvent, daysAway: number): Promise<Pick<Plan, "area" | "bring" | "todos">> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  const { title, description, place, date, time } = event;
+  const response = await fetch("/api/suggest", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ title, description, place, date, time, daysAway }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? "L'AI non risponde.");
+  return body;
+}
 
 /** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
 export default function CalendarEvents({ plans, onPlan, dayName, added, onConfirm }: Props) {
@@ -45,7 +69,6 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, onConfir
 
   useEffect(() => {
     const token = readToken();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- lo stato cambia dopo la risposta di Google
     if (token) void load(token);
   }, [load]);
 
@@ -56,6 +79,38 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, onConfir
   };
 
   const today = toISODate(new Date());
+  const [asking, setAsking] = useState("");
+  const [aiNote, setAiNote] = useState<Record<string, string>>({});
+
+  const view = (event: ShownEvent) => {
+    const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
+    // Il piano è legato al nome: fa da modello per gli eventi che ritornano.
+    const key = titleKey(event.title);
+    const saved = plans[key];
+    const plan = saved ? { ...saved, place: saved.place || event.place || "" } : suggestPlan(event);
+    const group = groupOf(event);
+    return { event, day, key, plan, group, reminders: planReminders(event, day, plan) };
+  };
+  const shown = tidy((events ?? []).filter((e) => e.date >= today)).map(view);
+
+  // I modelli salvati si attivano da soli sulle nuove date.
+  useEffect(() => {
+    const due = shown.filter((v) => v.plan.auto && !added.includes(v.group));
+    if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders })));
+  });
+
+  const suggest = async (key: string, plan: Plan, event: ShownEvent, day: number) => {
+    setAsking(event.id);
+    setAiNote((n) => ({ ...n, [event.id]: "" }));
+    try {
+      const { area, bring, todos } = await askAI(event, day);
+      onPlan(key, { ...plan, area, bring, todos });
+      setAiNote((n) => ({ ...n, [event.id]: "Proposta dell'AI: controllala, poi attiva i promemoria." }));
+    } catch (error) {
+      setAiNote((n) => ({ ...n, [event.id]: (error as Error).message }));
+    }
+    setAsking("");
+  };
 
   return (
     <>
@@ -63,12 +118,8 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, onConfir
       <button onClick={refresh}>{events ? "Aggiorna dal calendario" : "Collega Google Calendar"}</button>
       <p className="muted" role="status">{message}</p>
       {events && events.length === 0 && <p className="muted">Nessun evento nei prossimi 60 giorni.</p>}
-      {(events ?? []).filter((e) => e.date >= today).map((event) => {
-        const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
-        const plan = plans[event.id] ?? suggestPlan(event);
-        const set = (patch: Partial<Plan>) => onPlan(event.id, { ...plan, ...patch });
-        const group = `${event.title} · ${new Date(`${event.date}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`;
-        const reminders = planReminders(event, day, plan);
+      {shown.map(({ event, day, key, plan, group, reminders }) => {
+        const set = (patch: Partial<Plan>) => onPlan(key, { ...plan, ...patch });
         const leave = event.time ? leaveAt(event.time, plan.minutes + plan.margin) : null;
         const addOnEnter = (e: React.FormEvent<HTMLFormElement>, add: (text: string, form: HTMLFormElement) => void) => {
           e.preventDefault();
@@ -83,8 +134,13 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, onConfir
           <details key={event.id} className="event" style={{ "--area": AREAS[plan.area].color } as React.CSSProperties}>
             <summary>
               {event.title}
-              <small>{dayName(day)}{event.time ? ` · ${event.time}` : ""}{event.place ? ` · ${event.place}` : ""}{added.includes(group) ? " · promemoria attivi ✓" : ""}</small>
+              <small>{dayName(day)}{event.time ? ` · ${event.time}` : ""}{event.place ? ` · ${event.place}` : ""}{event.more ? ` · si ripete (altre ${event.more} date)` : ""}{added.includes(group) ? " · promemoria attivi ✓" : ""}</small>
             </summary>
+
+            <button disabled={asking === event.id} onClick={() => void suggest(key, plan, event, day)}>
+              {asking === event.id ? "Ci penso…" : "Suggerisci con l'AI"}
+            </button>
+            <p className="muted" role="status">{aiNote[event.id]}</p>
 
             <label className="field">
               Area
@@ -162,9 +218,15 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, onConfir
                 <li key={r.text}><small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>{r.text}</li>
               ))}
             </ol>
-            <button className="confirm" disabled={reminders.length === 0} onClick={() => onConfirm(group, plan.area, day, reminders)}>
+            <button className="confirm" disabled={reminders.length === 0} onClick={() => { set({ auto: true }); onConfirm([{ group, area: plan.area, day, reminders }]); }}>
               {added.includes(group) ? "Aggiorna i promemoria ✓" : "Attiva questi promemoria"}
             </button>
+            {plan.auto && (
+              <p className="muted">
+                Salvato come modello per “{event.title}”: le prossime volte si attiva da solo.{" "}
+                <button onClick={() => set({ auto: false })}>Non ripetere</button>
+              </p>
+            )}
           </details>
         );
       })}

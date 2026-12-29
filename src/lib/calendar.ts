@@ -13,6 +13,9 @@ export interface CalendarEvent {
   /** Assente per gli eventi di tutto il giorno. */
   time?: string;
   place?: string;
+  description?: string;
+  /** Uguale per tutte le date di un evento che si ripete. */
+  series?: string;
 }
 
 interface GoogleEvent {
@@ -20,6 +23,8 @@ interface GoogleEvent {
   status?: string;
   summary?: string;
   location?: string;
+  description?: string;
+  recurringEventId?: string;
   start?: { date?: string; dateTime?: string };
 }
 
@@ -35,7 +40,36 @@ export function toEvents(items: GoogleEvent[]): CalendarEvent[] {
       date: start ? toISODate(start) : (date as string),
       time: start ? `${pad(start.getHours())}:${pad(start.getMinutes())}` : undefined,
       place: item.location,
+      description: item.description?.replace(/<[^>]*>/g, " ").slice(0, 2000),
+      series: item.recurringEventId,
     }];
+  });
+}
+
+/** Il nome senza differenze di maiuscole e spazi. */
+export const titleKey = (title: string) => title.trim().toLowerCase().replace(/\s+/g, " ");
+
+export interface ShownEvent extends CalendarEvent {
+  /** Altre date della stessa serie nel periodo. */
+  more: number;
+}
+
+/** Toglie le copie presenti in più calendari e, di ogni serie, tiene solo la prossima data. */
+export function tidy(events: CalendarEvent[]): ShownEvent[] {
+  const seen = new Set<string>();
+  const series = new Map<string, ShownEvent>();
+  return events.flatMap((event) => {
+    const copy = `${event.date}|${event.time ?? ""}|${titleKey(event.title)}`;
+    if (seen.has(copy)) return [];
+    seen.add(copy);
+    const first = event.series ? series.get(event.series) : undefined;
+    if (first) {
+      first.more++;
+      return [];
+    }
+    const shown = { ...event, more: 0 };
+    if (event.series) series.set(event.series, shown);
+    return [shown];
   });
 }
 
