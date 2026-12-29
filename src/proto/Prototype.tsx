@@ -17,6 +17,15 @@ const dayName = (day: number): string => {
   return new Date(y, m - 1, d).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 };
 
+const ICONS: Record<Tab, string> = {
+  Oggi: "M4 18h16M7 14a5 5 0 0 1 10 0M12 4v3M4.5 8l2 2M19.5 8l-2 2",
+  Settimana: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  Scadenze: "M6 21V4M6 5h12l-3 4 3 4H6",
+  Eventi: "M12 21s7-6.2 7-12A7 7 0 0 0 5 9c0 5.800 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
+  "Liste pronte": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  Lavoro: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+};
+
 const color = (area: Area) => ({ "--area": AREAS[area].color }) as React.CSSProperties;
 
 export default function Prototype() {
@@ -41,9 +50,14 @@ export default function Prototype() {
         <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} />
         <span className={t.done ? "done" : undefined}>
           {t.text}
-          <small>{t.group}</small>
+          <small>{t.time ? `${t.time} · ` : ""}{t.group}</small>
         </span>
       </label>
+      {t.url && (
+        <a className="maps" href={t.url} target="_blank" rel="noreferrer noopener" aria-label={`Percorso per: ${t.text}`}>
+          Mappa ↗
+        </a>
+      )}
       {extra}
     </li>
   );
@@ -67,14 +81,16 @@ export default function Prototype() {
   const fridayDay = ((5 - new Date().getDay() + 7 - 5) % 7) + 5;
 
   const confirmEvent = (group: string, area: Area, day: number, reminders: Reminder[]) => {
-    setDues([...dues, { group, area, day }]);
+    // Riattivare sostituisce i promemoria del gruppo, mantenendo quelli già fatti.
+    const done = new Set(tasks.filter((t) => t.group === group && t.done).map((t) => t.text));
+    setDues([...dues.filter((d) => d.group !== group), { group, area, day }]);
     setTasks([
-      ...tasks,
-      ...reminders.map((r, i) => ({ id: `${group}-${i}`, area, group, text: r.text, day: r.day, done: false })),
+      ...tasks.filter((t) => t.group !== group),
+      ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.text) })),
     ]);
   };
 
-  const today = shown.filter((t) => t.day === 0);
+  const today = shown.filter((t) => t.day === 0).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
   const tomorrow = shown.filter((t) => t.day === 1);
 
   return (
@@ -84,7 +100,8 @@ export default function Prototype() {
       <nav aria-label="Schermate" className="tabs">
         {TABS.map((name) => (
           <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
-            {name}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>
+            <span>{name}</span>
           </button>
         ))}
       </nav>
@@ -105,7 +122,17 @@ export default function Prototype() {
 
       {tab === "Oggi" && (
         <>
-          <h2>Oggi <small>{today.filter((t) => t.done).length} di {today.length} fatte</small></h2>
+          <header className="hero">
+            <div className="date" aria-hidden="true">
+              <small>{new Date().toLocaleDateString("it-IT", { weekday: "short" })}</small>
+              <b>{new Date().getDate()}</b>
+            </div>
+            <div>
+              <h2>Oggi</h2>
+              <p className="muted">{today.filter((t) => t.done).length} di {today.length} fatte</p>
+              <progress aria-label="Avanzamento di oggi" value={today.filter((t) => t.done).length} max={today.length || 1} />
+            </div>
+          </header>
           <ul>{today.map((t) => row(t, <button onClick={() => move(t.id, 1)}>Domani</button>))}</ul>
           {today.length === 0 && <p className="muted">Niente per oggi.</p>}
           {tomorrow.length > 0 && (

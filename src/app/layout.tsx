@@ -26,7 +26,7 @@ export default function RootLayout({
       <body>
         <main className="page">
           <h1>
-            {APP_EMOJI} {APP_NAME} · prototipo
+            {APP_NAME} <small>prototipo</small>
           </h1>
           {children}
         </main>

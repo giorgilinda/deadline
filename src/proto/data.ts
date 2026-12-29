@@ -16,6 +16,8 @@ export interface Task {
   text: string;
   day: number;
   done: boolean;
+  time?: string;
+  url?: string;
 }
 
 export interface Due {

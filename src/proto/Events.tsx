@@ -2,10 +2,13 @@
 
 import React, { useState } from "react";
 import { AREAS, type Area } from "./data";
+import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 export interface Reminder {
   text: string;
   day: number;
+  time?: string;
+  url?: string;
 }
 
 interface Props {
@@ -18,6 +21,22 @@ interface Props {
 const PICNIC = "Picnic della scuola";
 const TRIP = "Viaggio a Granada";
 const TRIP_DAY = 30;
+
+const MODES: Record<Mode, string> = {
+  walking: "A piedi",
+  driving: "In auto",
+  transit: "Con i mezzi",
+  bicycling: "In bici",
+};
+
+const TRANSPORT = {
+  volo: { label: "Volo", place: "Aeroporto", mode: "transit" as Mode, minutes: 45, margin: 120 },
+  treno: { label: "Treno", place: "Stazione ferroviaria", mode: "transit" as Mode, minutes: 30, margin: 20 },
+  auto: { label: "Auto", place: "Granada", mode: "driving" as Mode, minutes: 240, margin: 0 },
+};
+type Transport = keyof typeof TRANSPORT;
+
+const num = (value: string) => Math.max(0, Number(value) || 0);
 
 /** Attività di esempio: anticipi e modalità di acquisto vanno verificati. */
 const ACTIVITIES = [
@@ -32,6 +51,14 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
   const [extra, setExtra] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
 
+  const [walk, setWalk] = useState({ place: "Parco vicino alla scuola", mode: "walking" as Mode, start: "16:00", minutes: 15, margin: 10 });
+  const [trip1, setTrip] = useState({ kind: "volo" as Transport, start: "10:30", ...TRANSPORT.volo });
+
+  const picnicLeave = leaveAt(walk.start, walk.minutes + walk.margin);
+  const tripLeave = leaveAt(trip1.start, trip1.minutes + trip1.margin);
+  const picnicUrl = mapsUrl(walk.place, walk.mode);
+  const tripUrl = mapsUrl(trip1.place, trip1.mode);
+
   const items = Object.keys(bring).filter((k) => bring[k]);
   const list = items.join(", ").toLowerCase();
 
@@ -41,13 +68,21 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
         { text: `Preparare stasera: ${list}`, day: fridayDay - 1 },
       ]
     : [];
+  picnic.push({
+    text: `Uscire per il picnic (${MODES[walk.mode].toLowerCase()}, ${walk.minutes} min)`,
+    day: fridayDay + picnicLeave.dayShift,
+    time: picnicLeave.time,
+    url: picnicUrl,
+  });
 
   const trip: Reminder[] = [
     { text: "Scegliere cosa vedere a Granada", day: 0 },
+    { text: `Uscire di casa per partire (${trip1.label.toLowerCase()} delle ${trip1.start})`, day: TRIP_DAY + tripLeave.dayShift, time: tripLeave.time, url: tripUrl },
     ...ACTIVITIES.filter((a) => chosen.includes(a.name)).flatMap((a): Reminder[] => {
+      const url = mapsUrl(`${a.name}, Granada`, "walking");
       if (a.ticket === "online")
         return [{ text: `Comprare online i biglietti: ${a.name}`, day: Math.max(0, TRIP_DAY - a.before) }];
-      if (a.ticket === "posto") return [{ text: `Fare il biglietto sul posto: ${a.name}`, day: TRIP_DAY }];
+      if (a.ticket === "posto") return [{ text: `Fare il biglietto sul posto: ${a.name}`, day: TRIP_DAY, url }];
       return [];
     }),
     { text: "Preparare documenti, biglietti e valigie", day: TRIP_DAY - 1 },
@@ -55,10 +90,15 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
 
   const timeline = (reminders: Reminder[]) => (
     <ol className="timeline">
-      {[...reminders].sort((a, b) => a.day - b.day).map((r) => (
+      {[...reminders].sort((a, b) => a.day - b.day || (a.time ?? "19:00").localeCompare(b.time ?? "19:00")).map((r) => (
         <li key={r.text}>
-          <small>{dayName(r.day)} · ore 19:00</small>
+          <small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>
           {r.text}
+          {r.url && (
+            <a className="maps" href={r.url} target="_blank" rel="noreferrer noopener">
+              Apri in Google Maps ↗
+            </a>
+          )}
         </li>
       ))}
     </ol>
@@ -67,10 +107,10 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
   const confirm = (group: string, area: Area, day: number, reminders: Reminder[]) => (
     <button
       className="confirm"
-      disabled={added.includes(group) || reminders.length === 0}
+      disabled={reminders.length === 0}
       onClick={() => onConfirm(group, area, day, reminders)}
     >
-      {added.includes(group) ? "Promemoria attivati ✓" : "Attiva questi promemoria"}
+      {added.includes(group) ? "Aggiorna i promemoria ✓" : "Attiva questi promemoria"}
     </button>
   );
 
@@ -103,6 +143,36 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
           <input className="grow" aria-label="Aggiungi una cosa da portare" placeholder="Aggiungi (es. tovaglioli)" value={extra} onChange={(e) => setExtra(e.target.value)} />
           <button type="submit">Aggiungi</button>
         </form>
+        <h3>Come arrivare</h3>
+        <div className="fields">
+          <label className="field wide">
+            Dove
+            <input value={walk.place} onChange={(e) => setWalk({ ...walk, place: e.target.value })} />
+          </label>
+          <label className="field">
+            Come
+            <select value={walk.mode} onChange={(e) => setWalk({ ...walk, mode: e.target.value as Mode })}>
+              {Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            Inizia alle
+            <input type="time" value={walk.start} onChange={(e) => e.target.value && setWalk({ ...walk, start: e.target.value })} />
+          </label>
+          <label className="field">
+            Minuti di strada
+            <input type="number" min={0} value={walk.minutes} onChange={(e) => setWalk({ ...walk, minutes: num(e.target.value) })} />
+          </label>
+          <label className="field">
+            Margine (min)
+            <input type="number" min={0} value={walk.margin} onChange={(e) => setWalk({ ...walk, margin: num(e.target.value) })} />
+          </label>
+        </div>
+        <p className="leave">
+          Esci alle <b>{picnicLeave.time}</b>
+          <a className="maps" href={picnicUrl} target="_blank" rel="noreferrer noopener">Controlla il percorso in Google Maps ↗</a>
+        </p>
+
         <h3>Ti ricorderò</h3>
         {timeline(picnic)}
         {confirm(PICNIC, "bambini", fridayDay, picnic)}
@@ -130,6 +200,36 @@ export default function Events({ fridayDay, dayName, added, onConfirm }: Props) 
             </span>
           </label>
         ))}
+        <h3>Come arrivarci</h3>
+        <div className="fields">
+          <label className="field">
+            Viaggio in
+            <select value={trip1.kind} onChange={(e) => { const kind = e.target.value as Transport; setTrip({ kind, start: trip1.start, ...TRANSPORT[kind] }); }}>
+              {Object.entries(TRANSPORT).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            Partenza alle
+            <input type="time" value={trip1.start} onChange={(e) => e.target.value && setTrip({ ...trip1, start: e.target.value })} />
+          </label>
+          <label className="field wide">
+            Da raggiungere
+            <input value={trip1.place} onChange={(e) => setTrip({ ...trip1, place: e.target.value })} />
+          </label>
+          <label className="field">
+            Minuti di strada
+            <input type="number" min={0} value={trip1.minutes} onChange={(e) => setTrip({ ...trip1, minutes: num(e.target.value) })} />
+          </label>
+          <label className="field">
+            Anticipo (min)
+            <input type="number" min={0} value={trip1.margin} onChange={(e) => setTrip({ ...trip1, margin: num(e.target.value) })} />
+          </label>
+        </div>
+        <p className="leave">
+          Esci alle <b>{tripLeave.time}</b>{tripLeave.dayShift < 0 && " del giorno prima"}
+          <a className="maps" href={tripUrl} target="_blank" rel="noreferrer noopener">Controlla il percorso in Google Maps ↗</a>
+        </p>
+
         <h3>Ti ricorderò</h3>
         {timeline(trip)}
         {confirm(TRIP, "vacanze", TRIP_DAY, trip)}
