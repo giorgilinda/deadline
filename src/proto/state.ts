@@ -1,6 +1,7 @@
 import { DUES, TASKS, type Areas, type Due, type Task } from "./data";
 import type { Lang } from "./i18n";
 import type { Plan } from "./plan";
+import { GROUPS_EN } from "./starters";
 
 /** Dati salvati. I giorni sono contati a partire da `savedOn`. */
 export interface AppState {
@@ -39,7 +40,7 @@ export function withoutSamples(state: AppState): AppState {
   const taskIds = new Set(TASKS.map((t) => t.id));
   const tasks = state.tasks.filter((t) => !taskIds.has(t.id));
   const groups = new Set(tasks.map((t) => t.group));
-  const sampleGroups = new Set(DUES.map((d) => d.group));
+  const sampleGroups = new Set(DUES.flatMap((d) => [d.group, GROUPS_EN[d.group]]));
   return {
     ...state,
     tasks,

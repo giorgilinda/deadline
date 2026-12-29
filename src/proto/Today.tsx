@@ -46,6 +46,9 @@ const isStep = (t: Task) => t.key !== "leave" && t.key !== "soon";
 
 const inDays = (day: number) => (day === 0 ? tr("Oggi", "Today") : day === 1 ? tr("Domani", "Tomorrow") : tr(`Fra ${day} giorni`, `In ${day} days`));
 
+/** "Fra 3 giorni · ven 1 gen", ma solo "Domani" per oggi e domani. */
+const whenDay = (day: number, dayName: (day: number) => string) => (day > 1 ? `${inDays(day)} · ${dayName(day)}` : inDays(day));
+
 /** La schermata principale: cosa fare oggi, il prossimo impegno e le tappe di ogni evento. */
 export default function Today({ items, tasks, areas, dayName, actions, renderEditor }: Props) {
   // ponytail: le cose già messe in borsa restano su questo dispositivo; da sincronizzare se serve.
@@ -150,7 +153,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
     <details key={i.event.id} className="event" style={{ "--area": areaInfo(areas, i.plan.area).color } as React.CSSProperties}>
       <summary>
         {i.event.title}
-        <small>{inDays(i.day)} · {dayName(i.day)}{i.event.time ? ` · ${i.event.time}` : ""}</small>
+        <small>{whenDay(i.day, dayName)}{i.event.time ? ` · ${i.event.time}` : ""}</small>
       </summary>
       {stages(i)}
       {bag(i)}
@@ -167,7 +170,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
       time: t.time ?? "99",
       node: () => (
         <ul key={t.id} className="own" style={{ "--area": areaInfo(areas, t.area).color } as React.CSSProperties}>
-          {step(t, `${inDays(t.day)} · ${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`)}
+          {step(t, `${whenDay(t.day, dayName)}${t.time ? ` · ${t.time}` : ""}`)}
         </ul>
       ),
     })),

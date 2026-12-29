@@ -18,6 +18,7 @@ import CalendarEvents from "./CalendarEvents";
 import Today, { type TaskActions } from "./Today";
 import { locale, setLang, t } from "./i18n";
 import { localizeAreas, translateTasks } from "./translate";
+import { localizeSamples, localizeTemplates } from "./starters";
 import "./proto.css";
 
 const TABS = ["Oggi", "Opzioni"] as const;
@@ -53,18 +54,18 @@ export default function Prototype() {
     return TABS.find((name) => name === wanted) ?? "Oggi";
   });
   const { state, update, ready, account, status } = useSyncedState();
-  const { tasks, dues } = state;
   const lang = state.lang ?? "it";
   setLang(lang);
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+  const { tasks, dues } = localizeSamples(state.tasks, state.dues, lang);
   const areas = localizeAreas(state.areas ?? DEFAULT_AREAS, lang);
   const tabName = (name: Tab) => (name === "Oggi" ? t("Oggi", "Today") : t("Opzioni", "Options"));
   const plans = state.plans ?? {};
   const setPlans = (next: Record<string, Plan>) => update({ plans: next });
   // Una volta salvato l'elenco, i modelli eliminati non tornano.
-  const templates = state.templates ?? oldTemplates(state.readyLists ? plans : withReadyLists(plans));
+  const templates = localizeTemplates(state.templates ?? oldTemplates(state.readyLists ? plans : withReadyLists(plans)), lang);
   const setTemplates = (next: Record<string, Plan>) => update({ templates: next });
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
@@ -144,7 +145,7 @@ export default function Prototype() {
           account={account}
           status={status}
           lang={lang}
-          onLang={(next) => update({ lang: next, tasks: translateTasks(tasks, plans, next) })}
+          onLang={(next) => update({ lang: next, dues, tasks: translateTasks(tasks, plans, next) })}
         />
         <Calendars
           areas={areas}
