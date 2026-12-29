@@ -1,0 +1,21 @@
+.proto { display: flex; flex-direction: column; gap: var(--space-sm); }
+.proto h2 small, .proto h3 small { font-weight: 400; display: inline; }
+.proto small { display: block; color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+.proto ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+.proto .banner { border: 1px dashed var(--color-border); border-radius: var(--radius-md); padding: var(--space-sm); font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.tabs, .chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.page .tabs button { flex: 1 0 auto; margin: 0; }
+.page .tabs button[aria-current] { background: var(--color-text-primary); color: var(--color-background); }
+.page .chips button { margin: 0; border-radius: 999px; border: 2px solid var(--area); }
+.page .chips button[aria-pressed="true"] { background: var(--area); color: #fff; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 56px; padding: var(--space-xs) var(--space-sm); background: var(--color-surface); border: 1px solid var(--color-border); border-left: 6px solid var(--area); border-radius: var(--radius-md); }
+.item label { display: flex; align-items: center; gap: var(--space-sm); flex: 1; }
+.page .item select { max-width: 8.5rem; }
+.day { min-height: var(--ref-size-44); border-top: 1px solid var(--color-border); padding-top: var(--space-sm); }
+.due { border: 1px solid var(--color-border); border-left: 6px solid var(--area); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-sm); }
+.due summary { display: grid; grid-template-columns: 3rem auto 1fr; align-items: center; gap: var(--space-sm); cursor: pointer; }
+.due summary > b { font-size: var(--font-size-3xl); color: var(--area); text-align: right; grid-row: 1; }
+.due summary > small { grid-row: 1; }
+.due progress { width: 100%; accent-color: var(--area); }
+.plain { margin: var(--space-xs) 0; }
+.plain small { display: inline; }
