@@ -16,6 +16,8 @@ export interface CalendarEvent {
   description?: string;
   /** Uguale per tutte le date di un evento che si ripete. */
   series?: string;
+  /** Ha un link di videochiamata. */
+  video?: boolean;
 }
 
 interface GoogleEvent {
@@ -25,6 +27,8 @@ interface GoogleEvent {
   location?: string;
   description?: string;
   recurringEventId?: string;
+  hangoutLink?: string;
+  conferenceData?: unknown;
   start?: { date?: string; dateTime?: string };
 }
 
@@ -42,6 +46,7 @@ export function toEvents(items: GoogleEvent[]): CalendarEvent[] {
       place: item.location,
       description: item.description?.replace(/<[^>]*>/g, " ").slice(0, 2000),
       series: item.recurringEventId,
+      video: Boolean(item.hangoutLink || item.conferenceData) || undefined,
     }];
   });
 }

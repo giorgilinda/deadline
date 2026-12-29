@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
-import { AREAS, type Area, type Task } from "./data";
-import { planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
+import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
+import EditForm from "./EditForm";
+import { looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
   tasks: Task[];
   onToggle: (id: string) => void;
   onConfirm: (list: Confirmation[]) => void;
+  areas: Areas;
 }
 
 export interface Confirmation {
@@ -37,13 +39,13 @@ const groupOf = (event: CalendarEvent) =>
   `${event.title} · ${new Date(`${event.date}T12:00`).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`;
 
 /** Chiede all'AI cosa preparare; titolo e descrizione dell'evento vengono inviati ad Anthropic. */
-async function askAI(event: CalendarEvent, daysAway: number): Promise<Pick<Plan, "area" | "bring" | "todos">> {
+async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Promise<Pick<Plan, "area" | "bring" | "todos">> {
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   const { title, description, place, date, time } = event;
   const response = await fetch("/api/suggest", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify({ title, description, place, date, time, daysAway }),
+    body: JSON.stringify({ title, description, place, date, time, daysAway, areas: Object.entries(areas).map(([id, a]) => ({ id, name: a.name })) }),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error ?? "L'AI non risponde.");
@@ -51,7 +53,7 @@ async function askAI(event: CalendarEvent, daysAway: number): Promise<Pick<Plan,
 }
 
 /** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
-export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, onToggle, onConfirm }: Props) {
+export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -83,12 +85,15 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
   const [asking, setAsking] = useState("");
   const [aiNote, setAiNote] = useState<Record<string, string>>({});
 
+  const [editing, setEditing] = useState("");
+
   const view = (event: ShownEvent) => {
     const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
     // Il piano è legato al nome: fa da modello per gli eventi che ritornano.
     const key = titleKey(event.title);
     const saved = plans[key];
-    const plan = saved ? { ...saved, place: saved.place || event.place || "" } : suggestPlan(event);
+    const base = saved ? { ...saved, place: saved.place || event.place || "", online: saved.online ?? looksOnline(event) } : suggestPlan(event);
+    const plan = { ...base, area: knownArea(areas, base.area) };
     const group = groupOf(event);
     return { event, day, key, plan, group, reminders: planReminders(event, day, plan) };
   };
@@ -104,8 +109,8 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
     setAsking(event.id);
     setAiNote((n) => ({ ...n, [event.id]: "" }));
     try {
-      const { area, bring, todos } = await askAI(event, day);
-      onPlan(key, { ...plan, area, bring, todos });
+      const { area, bring, todos } = await askAI(event, day, areas);
+      onPlan(key, { ...plan, area: areas[area] ? area : plan.area, bring, todos });
       setAiNote((n) => ({ ...n, [event.id]: "Proposta dell'AI: controllala, poi attiva i promemoria." }));
     } catch (error) {
       setAiNote((n) => ({ ...n, [event.id]: (error as Error).message }));
@@ -120,7 +125,15 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
       <p className="muted" role="status">{message}</p>
       {events && events.length === 0 && <p className="muted">Nessun evento nei prossimi 60 giorni.</p>}
       {shown.map(({ event, day, key, plan, group, reminders }) => {
-        const set = (patch: Partial<Plan>) => onPlan(key, { ...plan, ...patch });
+        const set = (patch: Partial<Plan>) => {
+          const next = { ...plan, ...patch };
+          onPlan(key, next);
+          // Se i promemoria sono già attivi, seguono subito le modifiche.
+          if (added.includes(group)) onConfirm([{ group, area: next.area, day, reminders: planReminders(event, day, next) }]);
+        };
+        const change = (id: string, patch: NonNullable<Plan["changes"]>[string]) =>
+          set({ changes: { ...plan.changes, [id]: { ...plan.changes?.[id], ...patch } } });
+        const removed = Object.entries(plan.changes ?? {}).filter(([, c]) => c.off);
         const leave = event.time ? leaveAt(event.time, plan.minutes + plan.margin) : null;
         const addOnEnter = (e: React.FormEvent<HTMLFormElement>, add: (text: string, form: HTMLFormElement) => void) => {
           e.preventDefault();
@@ -132,7 +145,7 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
         };
 
         return (
-          <details key={event.id} className="event" style={{ "--area": AREAS[plan.area].color } as React.CSSProperties}>
+          <details key={event.id} className="event" style={{ "--area": areaInfo(areas, plan.area).color } as React.CSSProperties}>
             <summary>
               {event.title}
               <small>{dayName(day)}{event.time ? ` · ${event.time}` : ""}{event.place ? ` · ${event.place}` : ""}{event.more ? ` · si ripete (altre ${event.more} date)` : ""}{added.includes(group) ? " · promemoria attivi ✓" : ""}</small>
@@ -146,7 +159,7 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
             <label className="field">
               Area
               <select value={plan.area} onChange={(e) => set({ area: e.target.value as Area })}>
-                {(Object.keys(AREAS) as Area[]).map((a) => <option key={a} value={a}>{AREAS[a].name}</option>)}
+                {Object.entries(areas).map(([id, a]) => <option key={id} value={id}>{a.name}</option>)}
               </select>
             </label>
 
@@ -186,6 +199,13 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
             </form>
 
             {event.time && (
+              <label className="check">
+                <input type="checkbox" checked={Boolean(plan.online)} onChange={(e) => set({ online: e.target.checked })} />
+                È online o non serve spostarsi
+              </label>
+            )}
+
+            {event.time && !plan.online && (
               <>
                 <h3>Come arrivare</h3>
                 <div className="fields">
@@ -222,19 +242,47 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
               {[...reminders].sort((a, b) => a.day - b.day).map((r) => {
                 const task = tasks.find((t) => t.id === `${group}-${r.text}`);
                 const text = <span className={task?.done ? "done" : undefined}>{r.text}</span>;
+                const id = `${event.id}|${r.key}`;
+                if (editing === id) {
+                  return (
+                    <li key={r.key}>
+                      <EditForm
+                        text={r.text}
+                        day={r.day}
+                        time={r.time ?? "19:00"}
+                        onCancel={() => setEditing("")}
+                        onSave={(next) => {
+                          change(r.key, { text: next.text, before: day - next.day, time: next.time });
+                          setEditing("");
+                        }}
+                      />
+                    </li>
+                  );
+                }
                 return (
-                  <li key={r.text}>
-                    <small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>
-                    {task ? (
-                      <label className="check">
-                        <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id)} />
-                        {text}
-                      </label>
-                    ) : text}
+                  <li key={r.key} className="entry">
+                    <div>
+                      <small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>
+                      {task ? (
+                        <label className="check">
+                          <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id)} />
+                          {text}
+                        </label>
+                      ) : text}
+                    </div>
+                    <span className="tools">
+                      <button aria-label={`Modifica ${r.text}`} onClick={() => setEditing(id)}>✎</button>
+                      <button aria-label={`Elimina ${r.text}`} onClick={() => change(r.key, { off: true })}>✕</button>
+                    </span>
                   </li>
                 );
               })}
             </ol>
+            {removed.length > 0 && (
+              <button onClick={() => set({ changes: Object.fromEntries(Object.entries(plan.changes ?? {}).filter(([, c]) => !c.off)) })}>
+                Ripristina eliminati ({removed.length})
+              </button>
+            )}
             <button className="confirm" disabled={reminders.length === 0} onClick={() => { set({ auto: true }); onConfirm([{ group, area: plan.area, day, reminders }]); }}>
               {added.includes(group) ? "Aggiorna i promemoria ✓" : "Attiva questi promemoria"}
             </button>

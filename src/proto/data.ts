@@ -1,13 +1,25 @@
 /** Dati di esempio del prototipo. Le date sono giorni a partire da oggi. */
 
-export const AREAS = {
-  progetti: { name: "Progetti", color: "#9bb5f7" },
-  lavoro: { name: "Cerco lavoro", color: "#8ad6bf" },
-  bambini: { name: "Bambini", color: "#ffc56e" },
-  vacanze: { name: "Vacanze", color: "#d8b2f4" },
-} as const;
+export interface AreaInfo {
+  name: string;
+  color: string;
+}
 
-export type Area = keyof typeof AREAS;
+export type Areas = Record<string, AreaInfo>;
+export type Area = string;
+
+/** Le aree di partenza: si possono rinominare, eliminare e aggiungere. */
+export const DEFAULT_AREAS: Areas = {
+  progetti: { name: "Progetti", color: "#5b7fc7" },
+  lavoro: { name: "Cerco lavoro", color: "#3f9c85" },
+  bambini: { name: "Bambini", color: "#c98a34" },
+  vacanze: { name: "Vacanze", color: "#8b6cb8" },
+};
+
+export const areaInfo = (areas: Areas, id: Area): AreaInfo => areas[id] ?? { name: "Senza area", color: "#8a909c" };
+
+/** L'area richiesta, o la prima rimasta se è stata eliminata. */
+export const knownArea = (areas: Areas, id: Area): Area => (areas[id] ? id : Object.keys(areas)[0]);
 
 export interface Task {
   id: string;
@@ -18,6 +30,8 @@ export interface Task {
   done: boolean;
   time?: string;
   url?: string;
+  /** Presente per i promemoria nati da un evento del calendario. */
+  key?: string;
 }
 
 export interface Due {

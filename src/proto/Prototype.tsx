@@ -4,7 +4,9 @@ import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { signIn } from "@/lib/supabase";
-import { AREAS, READY_LISTS, type Area, type Due, type Task } from "./data";
+import Areas from "./Areas";
+import { areaInfo, DEFAULT_AREAS, knownArea, READY_LISTS, type Area, type Due, type Task } from "./data";
+import EditForm from "./EditForm";
 import Settings from "./Settings";
 import { useSyncedState } from "./useSyncedState";
 import type { Reminder } from "./plan";
@@ -43,19 +45,20 @@ const title = (text: string) => (
   </header>
 );
 
-const color = (area: Area) => ({ "--area": AREAS[area].color }) as React.CSSProperties;
-
 export default function Prototype() {
   const isMounted = useIsMounted();
   const [tab, setTab] = useState<Tab>("Eventi");
   const [filter, setFilter] = useState<Area | null>(null);
   const { state, update, ready, account, status } = useSyncedState();
   const { tasks, dues } = state;
+  const areas = state.areas ?? DEFAULT_AREAS;
+  const color = (area: Area) => ({ "--area": areaInfo(areas, area).color }) as React.CSSProperties;
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
   const [eventDay, setEventDay] = useState(7);
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState("");
 
   if (!isMounted || !ready) return <p className="muted">Carico…</p>;
 
@@ -84,13 +87,14 @@ export default function Prototype() {
   const apply = (index: number) => {
     const list = READY_LISTS[index];
     const group = `${list.name} (${dayName(eventDay)})`;
+    const area = knownArea(areas, list.area);
     if (dues.some((d) => d.group === group)) return setNotice(`“${group}” c'è già.`);
     update({
-      dues: [...dues, { group, area: list.area, day: eventDay }],
+      dues: [...dues, { group, area, day: eventDay }],
       tasks: [
         ...tasks,
         ...list.steps.map((s, i) => ({
-          id: `${group}-${i}`, area: list.area, group, text: s.text,
+          id: `${group}-${i}`, area, group, text: s.text,
           day: Math.max(0, eventDay - s.before), done: false,
         })),
       ],
@@ -103,11 +107,13 @@ export default function Prototype() {
     let nextTasks = tasks;
     let nextDues = dues;
     for (const { group, area, day, reminders } of list) {
-      const done = new Set(nextTasks.filter((t) => t.group === group && t.done).map((t) => t.text));
+      const done = new Set(nextTasks.filter((t) => t.group === group && t.done).flatMap((t) => [t.text, t.key]));
+      // I passi aggiunti a mano (id con l'orario) restano.
+      const manual = (t: Task) => !t.key && /-\d{13}$/.test(t.id);
       nextDues = [...nextDues.filter((d) => d.group !== group), { group, area, day }];
       nextTasks = [
-        ...nextTasks.filter((t) => t.group !== group),
-        ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.text) })),
+        ...nextTasks.filter((t) => t.group !== group || manual(t)),
+        ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.key) || done.has(r.text) })),
       ];
     }
     update({ dues: nextDues, tasks: nextTasks });
@@ -129,9 +135,9 @@ export default function Prototype() {
 
       {(tab === "Oggi" || tab === "Settimana" || tab === "Scadenze") && (
         <div className="chips">
-          {(Object.keys(AREAS) as Area[]).map((a) => (
+          {Object.keys(areas).map((a) => (
             <button key={a} style={color(a)} aria-pressed={filter === a} onClick={() => setFilter(filter === a ? null : a)}>
-              {AREAS[a].name}
+              {areas[a].name}
             </button>
           ))}
         </div>
@@ -147,6 +153,7 @@ export default function Prototype() {
             tasks={tasks}
             onToggle={toggle}
             onConfirm={confirmEvents}
+            areas={areas}
           />
         ) : (
           <>
@@ -180,7 +187,7 @@ export default function Prototype() {
             </>
           )}
           </div>
-          <Schedule tasks={today} />
+          <Schedule tasks={today} areas={areas} />
         </div>
       )}
 
@@ -217,6 +224,7 @@ export default function Prototype() {
         <>
           {title("Scadenze")}
           <Timeline
+            areas={areas}
             dues={dues.filter((d) => d.day >= 0 && (!filter || d.area === filter))}
             dayName={dayName}
             onPick={(group) => {
@@ -244,11 +252,37 @@ export default function Prototype() {
                   <b>{d.day}</b><small>giorni</small>
                   <span>
                     {d.group}
-                    <small>{AREAS[d.area].name} · {dayName(d.day)} · {done}/{steps.length} passi</small>
+                    <small>{areaInfo(areas, d.area).name} · {dayName(d.day)} · {done}/{steps.length} passi</small>
                     <progress value={done} max={steps.length || 1} />
                   </span>
                 </summary>
-                <ul>{steps.map((t) => row(t, <small>{dayName(t.day)}</small>))}</ul>
+                <ul>
+                  {steps.map((t) => editing === t.id ? (
+                    <li key={t.id}>
+                      <EditForm
+                        text={t.text}
+                        day={t.day}
+                        time={t.time}
+                        onCancel={() => setEditing("")}
+                        onSave={(next) => {
+                          setTasks(tasks.map((x) => (x.id === t.id ? { ...x, ...next } : x)));
+                          setEditing("");
+                        }}
+                      />
+                    </li>
+                  ) : row(t, (
+                    <span className="tools">
+                      <small>{dayName(t.day)}</small>
+                      {/* I promemoria di un evento si cambiano dalla schermata Eventi. */}
+                      {!t.key && (
+                        <>
+                          <button aria-label={`Modifica ${t.text}`} onClick={() => setEditing(t.id)}>✎</button>
+                          <button aria-label={`Elimina ${t.text}`} onClick={() => setTasks(tasks.filter((x) => x.id !== t.id))}>✕</button>
+                        </>
+                      )}
+                    </span>
+                  )))}
+                </ul>
                 <form
                   className="row"
                   onSubmit={(e) => {
@@ -293,9 +327,27 @@ export default function Prototype() {
 
       <div hidden={tab !== "Opzioni"} className="proto">
         <Settings account={account} status={status} />
+        <Areas
+          areas={areas}
+          onChange={(id, info) => update({ areas: { ...areas, [id]: info } })}
+          onRemove={(id) => {
+            const rest = Object.fromEntries(Object.entries(areas).filter(([key]) => key !== id));
+            const target = Object.keys(rest)[0];
+            if (!window.confirm(`Eliminare “${areas[id].name}”? Ciò che contiene passa in “${rest[target].name}”.`)) return;
+            const moved = <T extends { area: Area }>(x: T): T => (x.area === id ? { ...x, area: target } : x);
+            update({
+              areas: rest,
+              tasks: tasks.map(moved),
+              dues: dues.map(moved),
+              plans: Object.fromEntries(Object.entries(state.plans ?? {}).map(([key, plan]) => [key, moved(plan)])),
+            });
+            setFilter(null);
+          }}
+        />
       </div>
 
       <AddDialog
+        areas={areas}
         onTask={(task) => {
           // Oltre la settimana l'attività diventa anche una scadenza, per non perderla.
           const later = task.day > 6;

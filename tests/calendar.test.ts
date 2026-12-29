@@ -34,3 +34,20 @@ describe("doppioni e ricorrenze", () => {
     expect(shown.map((e) => [e.id, e.more])).toEqual([["1", 1]]);
   });
 });
+
+describe("promemoria modificati ed eventi online", () => {
+  const call = { id: "c", title: "Colloquio online", date: "2027-01-08", time: "10:00", place: "Via Roma 1" };
+
+  it("non propone il percorso per un evento online", () => {
+    const plan = suggestPlan(call);
+    expect(plan.online).toBe(true);
+    expect(planReminders(call, 10, plan).map((r) => r.key)).not.toContain("leave");
+  });
+
+  it("applica le modifiche e le eliminazioni", () => {
+    const plan = { ...suggestPlan(call), changes: { "todo:Studiare l'azienda": { text: "Leggere il sito", before: 5, time: "18:00" }, soon: { off: true } } };
+    const reminders = planReminders(call, 10, plan);
+    expect(reminders.find((r) => r.key === "todo:Studiare l'azienda")).toMatchObject({ text: "Leggere il sito", day: 5, time: "18:00" });
+    expect(reminders.map((r) => r.key)).not.toContain("soon");
+  });
+});

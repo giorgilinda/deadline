@@ -1,19 +1,21 @@
 import React, { useRef, useState } from "react";
 import { toISODate } from "@/lib/deadline";
-import { AREAS, type Area, type Due, type Task } from "./data";
+import { knownArea, type Area, type Areas, type Due, type Task } from "./data";
 
 interface Props {
+  areas: Areas;
   onTask: (task: Pick<Task, "text" | "area" | "day" | "time">) => void;
   onDue: (due: Due) => void;
 }
 
 /** Pulsante "Aggiungi" con la finestra per una nuova attività o scadenza. */
-export default function AddDialog({ onTask, onDue }: Props) {
+export default function AddDialog({ areas, onTask, onDue }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const today = toISODate(new Date());
   const [kind, setKind] = useState<"task" | "due">("task");
   const [text, setText] = useState("");
-  const [area, setArea] = useState<Area>("bambini");
+  const [chosen, setArea] = useState<Area>("bambini");
+  const area = knownArea(areas, chosen);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("");
 
@@ -40,8 +42,8 @@ export default function AddDialog({ onTask, onDue }: Props) {
             <button type="button" aria-label="Chiudi" style={{ flex: "none" }} onClick={() => ref.current?.close()}>✕</button>
           </div>
           <input aria-label="Nome" placeholder={kind === "task" ? "Cosa devi fare?" : "Che cosa scade?"} value={text} onChange={(e) => setText(e.target.value)} required />
-          <select aria-label="Area" value={area} onChange={(e) => setArea(e.target.value as Area)}>
-            {(Object.keys(AREAS) as Area[]).map((a) => <option key={a} value={a}>{AREAS[a].name}</option>)}
+          <select aria-label="Area" value={area} onChange={(e) => setArea(e.target.value)}>
+            {Object.entries(areas).map(([id, a]) => <option key={id} value={id}>{a.name}</option>)}
           </select>
           <div className="row">
             <input type="date" aria-label="Giorno" min={today} value={date} onChange={(e) => setDate(e.target.value)} />

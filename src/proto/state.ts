@@ -1,4 +1,4 @@
-import { DUES, TASKS, type Due, type Task } from "./data";
+import { DUES, TASKS, type Areas, type Due, type Task } from "./data";
 import type { Plan } from "./plan";
 
 /** Dati salvati. I giorni sono contati a partire da `savedOn`. */
@@ -6,6 +6,7 @@ export interface AppState {
   savedOn: string;
   tasks: Task[];
   dues: Due[];
+  areas?: Areas;
   /** Scelte per gli eventi del calendario, per id. */
   plans?: Record<string, Plan>;
 }

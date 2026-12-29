@@ -3,6 +3,8 @@ import type { Area } from "./data";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 export interface Reminder {
+  /** Identifica il promemoria anche se il testo viene cambiato. */
+  key: string;
   text: string;
   day: number;
   time?: string;
@@ -20,7 +22,17 @@ export interface Plan {
   margin: number;
   /** Modello: si attiva da solo sugli eventi con lo stesso nome. */
   auto?: boolean;
+  /** Evento a distanza: niente percorso. */
+  online?: boolean;
+  /** Promemoria cambiati o eliminati a mano. */
+  changes?: Record<string, { text?: string; before?: number; time?: string; off?: boolean }>;
 }
+
+const REMOTE = /\b(online|on-line|videochiamata|video ?call|call|chiamata|telefonata|webinar|zoom|teams)\b|meet\.google|google meet/i;
+
+/** Si capisce dal titolo, dal luogo o dal link di videochiamata. */
+export const looksOnline = (event: CalendarEvent) =>
+  REMOTE.test(`${event.title} ${event.place ?? ""}`) || (!event.place && (Boolean(event.video) || /zoom\.us|teams\.microsoft|meet\.google/i.test(event.description ?? "")));
 
 /** Proposta iniziale in base al titolo dell'evento. */
 export function suggestPlan(event: CalendarEvent): Plan {
@@ -35,26 +47,36 @@ export function suggestPlan(event: CalendarEvent): Plan {
     : interview
       ? [{ text: "Studiare l'azienda", before: 3 }, { text: "Preparare le risposte", before: 2 }]
       : [];
-  return { area, bring, todos, place: event.place ?? "", mode: "driving", minutes: 20, margin: 10 };
+  return { area, bring, todos, place: event.place ?? "", mode: "driving", minutes: 20, margin: 10, online: looksOnline(event) };
 }
 
 /** `day` è il giorno dell'evento, contato da oggi. */
 export function planReminders(event: CalendarEvent, day: number, plan: Plan): Reminder[] {
   const before = (n: number) => Math.max(0, day - n);
   const list = plan.bring.join(", ").toLowerCase();
-  const reminders: Reminder[] = plan.todos.map((t) => ({ text: t.text, day: before(t.before) }));
+  const reminders: Reminder[] = plan.todos.map((t) => ({ key: `todo:${t.text}`, text: t.text, day: before(t.before) }));
   if (list) {
-    if (day > 1) reminders.push({ text: `Controllare di avere: ${list}`, day: before(3) });
-    reminders.push({ text: `Preparare: ${list}`, day: before(1) });
+    if (day > 1) reminders.push({ key: "check", text: `Controllare di avere: ${list}`, day: before(3) });
+    reminders.push({ key: "prepare", text: `Preparare: ${list}`, day: before(1) });
   } else if (day > 0) {
-    reminders.push({ text: `Domani: ${event.title}`, day: day - 1 });
+    reminders.push({ key: "tomorrow", text: `Domani: ${event.title}`, day: day - 1 });
   }
-  if (event.time && plan.place.trim()) {
+  if (event.time && plan.place.trim() && !plan.online) {
     const leave = leaveAt(event.time, plan.minutes + plan.margin);
-    reminders.push({ text: `Uscire per: ${event.title}`, day: Math.max(0, day + leave.dayShift), time: leave.time, url: mapsUrl(plan.place, plan.mode) });
+    reminders.push({ key: "leave", text: `Uscire per: ${event.title}`, day: Math.max(0, day + leave.dayShift), time: leave.time, url: mapsUrl(plan.place, plan.mode) });
   } else if (event.time) {
     const soon = leaveAt(event.time, 30);
-    reminders.push({ text: `Alle ${event.time}: ${event.title}`, day: Math.max(0, day + soon.dayShift), time: soon.time });
+    reminders.push({ key: "soon", text: `Alle ${event.time}: ${event.title}`, day: Math.max(0, day + soon.dayShift), time: soon.time });
   }
-  return reminders;
+  return reminders.flatMap((r) => {
+    const change = plan.changes?.[r.key];
+    if (!change) return [r];
+    if (change.off) return [];
+    return [{
+      ...r,
+      text: change.text ?? r.text,
+      day: change.before === undefined ? r.day : before(change.before),
+      time: change.time ?? r.time,
+    }];
+  });
 }
