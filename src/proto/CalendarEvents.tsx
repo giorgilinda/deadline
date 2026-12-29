@@ -8,6 +8,7 @@ import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 interface Props {
+  calendarAreas: Record<string, string>;
   plans: Record<string, Plan>;
   onPlan: (id: string, plan: Plan) => void;
   dayName: (day: number) => string;
@@ -53,7 +54,7 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
-export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -91,17 +92,29 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
   const templates = Object.entries(plans).filter(([, p]) => p.template || p.auto);
   const label = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
 
+  const areaOf = (event: CalendarEvent) => {
+    const id = calendarAreas[event.calendar ?? ""];
+    return areas[id] ? id : undefined;
+  };
+
   const view = (event: ShownEvent) => {
     const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
     // Il piano è legato al nome: fa da modello per gli eventi che ritornano.
     const key = titleKey(event.title);
     const saved = plans[key];
-    const base = saved ? { ...saved, place: saved.place || event.place || "", online: saved.online ?? looksOnline(event) } : suggestPlan(event);
+    const fromCalendar = areaOf(event);
+    const base = saved
+      ? { ...saved, place: saved.place || event.place || "", online: saved.online ?? looksOnline(event) }
+      : { ...suggestPlan(event), ...(fromCalendar ? { area: fromCalendar } : {}) };
     const plan = { ...base, area: knownArea(areas, base.area) };
     const group = groupOf(event);
     return { event, day, key, plan, group, reminders: planReminders(event, day, plan) };
   };
-  const shown = tidy((events ?? []).filter((e) => e.date >= today)).map(view);
+  // Fra due copie dello stesso evento vince quella del calendario con un'area.
+  const upcoming = (events ?? [])
+    .filter((e) => e.date >= today)
+    .sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`) || Number(!areaOf(a)) - Number(!areaOf(b)));
+  const shown = tidy(upcoming).map(view);
 
   // I modelli salvati si attivano da soli sulle nuove date.
   useEffect(() => {

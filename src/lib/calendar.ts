@@ -4,6 +4,7 @@ export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly
 const API = "https://www.googleapis.com/calendar/v3";
 const TOKEN = "deadline-gtoken";
 export const EVENTS_CACHE = "deadline-events";
+const CALENDARS = "deadline-calendars";
 
 export interface CalendarEvent {
   id: string;
@@ -18,6 +19,8 @@ export interface CalendarEvent {
   series?: string;
   /** Ha un link di videochiamata. */
   video?: boolean;
+  /** Id del calendario da cui arriva. */
+  calendar?: string;
 }
 
 interface GoogleEvent {
@@ -32,7 +35,7 @@ interface GoogleEvent {
   start?: { date?: string; dateTime?: string };
 }
 
-export function toEvents(items: GoogleEvent[]): CalendarEvent[] {
+export function toEvents(items: GoogleEvent[], calendar?: string): CalendarEvent[] {
   return items.flatMap((item) => {
     const { date, dateTime } = item.start ?? {};
     if (item.status === "cancelled" || (!date && !dateTime)) return [];
@@ -47,6 +50,7 @@ export function toEvents(items: GoogleEvent[]): CalendarEvent[] {
       description: item.description?.replace(/<[^>]*>/g, " ").slice(0, 2000),
       series: item.recurringEventId,
       video: Boolean(item.hangoutLink || item.conferenceData) || undefined,
+      calendar,
     }];
   });
 }
@@ -102,6 +106,16 @@ export const forgetToken = () => localStorage.removeItem(TOKEN);
 export function forgetCalendar() {
   forgetToken();
   localStorage.removeItem(EVENTS_CACHE);
+  localStorage.removeItem(CALENDARS);
+}
+
+/** I calendari letti l'ultima volta. */
+export function readCalendars(): { id: string; name: string }[] {
+  try {
+    return JSON.parse(localStorage.getItem(CALENDARS) ?? "[]") as { id: string; name: string }[];
+  } catch {
+    return [];
+  }
 }
 
 async function get<T>(token: string, path: string): Promise<T> {
@@ -124,11 +138,14 @@ export async function fetchEvents(token: string, days = 60): Promise<CalendarEve
     orderBy: "startTime",
     maxResults: "100",
   });
-  const { items: calendars = [] } = await get<{ items?: { id: string; selected?: boolean; primary?: boolean }[] }>(token, "/users/me/calendarList");
+  const { items: calendars = [] } = await get<{ items?: { id: string; summary?: string; summaryOverride?: string; selected?: boolean; primary?: boolean }[] }>(token, "/users/me/calendarList");
+  const visible = calendars.filter((c) => c.selected || c.primary);
+  localStorage.setItem(CALENDARS, JSON.stringify(visible.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id }))));
   const lists = await Promise.all(
-    calendars
-      .filter((c) => c.selected || c.primary)
-      .map((c) => get<{ items?: GoogleEvent[] }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`)),
+    visible.map(async (c) => {
+      const { items = [] } = await get<{ items?: GoogleEvent[] }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`);
+      return toEvents(items, c.id);
+    }),
   );
-  return toEvents(lists.flatMap((l) => l.items ?? [])).sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`));
+  return lists.flat().sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`));
 }

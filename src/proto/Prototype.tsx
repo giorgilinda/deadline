@@ -9,6 +9,7 @@ import { areaInfo, DEFAULT_AREAS, knownArea, type Area, type Due, type Task } fr
 import EditForm from "./EditForm";
 import Settings from "./Settings";
 import Templates from "./Templates";
+import Calendars from "./Calendars";
 import { useSyncedState } from "./useSyncedState";
 import { withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
@@ -134,6 +135,7 @@ export default function Prototype() {
         {account ? (
           <CalendarEvents
             plans={plans}
+            calendarAreas={state.calendarAreas ?? {}}
             onPlan={(id, plan) => setPlans({ ...plans, [id]: plan })}
             dayName={dayName}
             added={dues.map((d) => d.group)}
@@ -292,6 +294,7 @@ export default function Prototype() {
 
       <div hidden={tab !== "Opzioni"} className="proto">
         <Settings account={account} status={status} />
+        <Calendars areas={areas} value={state.calendarAreas ?? {}} onChange={(calendarAreas) => update({ calendarAreas })} />
         <Templates plans={plans} areas={areas} onChange={setPlans} />
         <Areas
           areas={areas}
