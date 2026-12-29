@@ -11,6 +11,7 @@ export default function Account({ account, status }: { account: User | null; sta
         <button onClick={() => void supabase?.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } })}>
           Accedi con Google
         </button>
+        {status.startsWith("Accesso") && <strong role="alert"> {status}</strong>}
       </p>
     );
   }

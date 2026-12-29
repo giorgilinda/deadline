@@ -80,6 +80,10 @@ export function useSyncedState() {
       }
       setReady(true);
     });
+    // Se il ritorno da Google fallisce, il motivo va mostrato invece di restare in silenzio.
+    void supabase.auth.initialize().then(({ error }) => {
+      if (error) setStatus(`Accesso non riuscito: ${error.message}`);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
