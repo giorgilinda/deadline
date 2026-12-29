@@ -49,6 +49,7 @@ export async function POST(request: Request) {
           sent++;
         } catch (failure) {
           const status = (failure as { statusCode?: number }).statusCode;
+          console.error(`Invio notifica fallito: ${status}`);
           if (status === 404 || status === 410) await db.from("push_subscriptions").delete().eq("endpoint", device.endpoint);
         }
       }

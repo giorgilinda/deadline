@@ -28,6 +28,12 @@ export async function enablePush(): Promise<string> {
   return error ? "Non riesco a registrare il dispositivo." : "Notifiche attive su questo dispositivo.";
 }
 
+export async function testPush(): Promise<string> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  const response = await fetch("/api/push-test", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+  return ((await response.json()) as { message: string }).message;
+}
+
 /** All'uscita il dispositivo smette di ricevere i promemoria dell'account. */
 export async function disablePush() {
   if (!supabase || !pushSupported()) return;

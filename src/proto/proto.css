@@ -139,3 +139,6 @@ body { background: var(--color-background); }
 .page .proto .addbox button[aria-pressed="true"], .page .proto .addbox button[type="submit"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .row { display: flex; gap: var(--space-sm); }
 .row > * { flex: 1; min-width: 0; }
+
+.proto .entry { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.proto .entry button { flex: none; }

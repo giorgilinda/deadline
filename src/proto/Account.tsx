@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { signIn, supabase } from "@/lib/supabase";
-import { disablePush, enablePush, pushSupported, VAPID_PUBLIC_KEY } from "./push";
+import { disablePush, enablePush, pushSupported, testPush, VAPID_PUBLIC_KEY } from "./push";
 import type { Account as User } from "./useSyncedState";
 
 export default function Account({ account, status }: { account: User | null; status: string }) {
@@ -23,6 +23,7 @@ export default function Account({ account, status }: { account: User | null; sta
     <p className="banner">
       {account.email} · <span role="status">{status}</span>{" "}
       {VAPID_PUBLIC_KEY && pushSupported() && <button onClick={() => void enable()}>Attiva le notifiche</button>}{" "}
+      {VAPID_PUBLIC_KEY && <button onClick={() => void testPush().then(setPush).catch(() => setPush("Prova non riuscita."))}>Invia una prova</button>}{" "}
       <button onClick={() => void disablePush().finally(() => supabase?.auth.signOut())}>Esci</button>
       {push && <span role="status"> {push}</span>}
     </p>

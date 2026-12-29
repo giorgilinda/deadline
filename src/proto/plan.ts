@@ -1,7 +1,13 @@
 import type { CalendarEvent } from "@/lib/calendar";
 import type { Area } from "./data";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
-import type { Reminder } from "./Events";
+
+export interface Reminder {
+  text: string;
+  day: number;
+  time?: string;
+  url?: string;
+}
 
 /** Le scelte fatte per un evento del calendario. */
 export interface Plan {
@@ -43,6 +49,9 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
   if (event.time && plan.place.trim()) {
     const leave = leaveAt(event.time, plan.minutes + plan.margin);
     reminders.push({ text: `Uscire per: ${event.title}`, day: Math.max(0, day + leave.dayShift), time: leave.time, url: mapsUrl(plan.place, plan.mode) });
+  } else if (event.time) {
+    const soon = leaveAt(event.time, 30);
+    reminders.push({ text: `Alle ${event.time}: ${event.title}`, day: Math.max(0, day + soon.dayShift), time: soon.time });
   }
   return reminders;
 }
