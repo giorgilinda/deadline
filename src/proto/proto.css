@@ -168,3 +168,6 @@ body { background: var(--color-background); }
 
 .editor { text-align: left; display: flex; flex-direction: column; gap: var(--space-xs); }
 .step .tools { display: flex; gap: 4px; flex: none; }
+
+.proto ul.own { background: var(--color-surface); border: 1px solid var(--color-border); border-left: 3px solid var(--area); border-radius: 10px; padding: 3px 10px; }
+.proto ul.own .step { border-left: 0; }

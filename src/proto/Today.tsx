@@ -62,11 +62,12 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
   const upcoming = items.filter((i) => i.day > 0 || !i.event.time || i.event.time >= now);
   const next = upcoming.find((i) => i.day === 0 && i.event.time) ?? upcoming[0];
   const due = (t: Task) => t.day === 0 || (t.day < 0 && !t.done);
-  const todo = tasks.filter((t) => due(t) && isStep(t));
+  // Prima gli arretrati, poi per orario; senza orario in fondo.
+  const todo = tasks.filter((t) => due(t) && isStep(t)).sort((a, b) => a.day - b.day || (a.time ?? "99").localeCompare(b.time ?? "99"));
   const later = upcoming.filter((i) => i !== next);
   // Ciò che non appartiene a un evento in elenco: le cose aggiunte a mano.
   const groups = new Set(items.map((i) => i.group));
-  const other = tasks.filter((t) => t.day > 0 && isStep(t) && !groups.has(t.group)).sort((a, b) => a.day - b.day);
+  const other = tasks.filter((t) => t.day > 0 && isStep(t) && !groups.has(t.group));
 
   const anchorsFor = (group: string) => {
     const item = items.find((i) => i.group === group);
@@ -157,6 +158,19 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
     </details>
   );
 
+  // Eventi e cose aggiunte da te in un solo elenco, in ordine di data e ora.
+  const coming = [
+    ...later.map((i) => ({ day: i.day, time: i.event.time ?? "", node: () => card(i) })),
+    ...other.map((t) => ({
+      day: t.day,
+      time: t.time ?? "99",
+      node: () => (
+        <ul key={t.id} className="own" style={{ "--area": areaInfo(areas, t.area).color } as React.CSSProperties}>
+          {step(t, `${inDays(t.day)} · ${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`)}
+        </ul>
+      ),
+    })),
+  ].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
   const leave = next && leaving(next);
   const hero = next && (
     <section className="next" aria-label="Prossimo impegno">
@@ -201,18 +215,11 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
 
       {next && next.day > 0 && hero}
 
-      {later.length > 0 && (
+      {coming.length > 0 && (
         <>
           <h3>In arrivo <small>tocca un evento per le tappe</small></h3>
-          {(all ? later : later.slice(0, 8)).map(card)}
-          {!all && later.length > 8 && <button onClick={() => setAll(true)}>Mostra tutti ({later.length})</button>}
-        </>
-      )}
-
-      {other.length > 0 && (
-        <>
-          <h3>Aggiunte da te</h3>
-          <ul>{other.map((t) => step(t, `${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`))}</ul>
+          {(all ? coming : coming.slice(0, 8)).map((c) => c.node())}
+          {!all && coming.length > 8 && <button onClick={() => setAll(true)}>Mostra tutti ({coming.length})</button>}
         </>
       )}
     </>
