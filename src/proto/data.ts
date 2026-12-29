@@ -1,10 +1,10 @@
 /** Dati di esempio del prototipo. Le date sono giorni a partire da oggi. */
 
 export const AREAS = {
-  progetti: { name: "Progetti", color: "#4f46e5" },
-  lavoro: { name: "Cerco lavoro", color: "#0f766e" },
-  bambini: { name: "Bambini", color: "#c2410c" },
-  vacanze: { name: "Vacanze", color: "#be185d" },
+  progetti: { name: "Progetti", color: "#9bb5f7" },
+  lavoro: { name: "Cerco lavoro", color: "#8ad6bf" },
+  bambini: { name: "Bambini", color: "#ffc56e" },
+  vacanze: { name: "Vacanze", color: "#d8b2f4" },
 } as const;
 
 export type Area = keyof typeof AREAS;
@@ -33,16 +33,16 @@ export const DUES: Due[] = [
   { group: "Vacanze di primavera", area: "vacanze", day: 45 },
 ];
 
-const task = (id: string, area: Area, group: string, text: string, day: number): Task => ({
-  id, area, group, text, day, done: false,
+const task = (id: string, area: Area, group: string, text: string, day: number, time?: string): Task => ({
+  id, area, group, text, day, time, done: false,
 });
 
 export const TASKS: Task[] = [
-  task("1", "bambini", "Festa a scuola", "Comprare piatti e bicchieri", 0),
+  task("1", "bambini", "Festa a scuola", "Comprare piatti e bicchieri", 0, "17:00"),
   task("2", "bambini", "Festa a scuola", "Mettere piatto e bicchiere nello zaino", 2),
-  task("3", "lavoro", "Candidatura: Azienda A", "Adattare il CV", 0),
+  task("3", "lavoro", "Candidatura: Azienda A", "Adattare il CV", 0, "10:00"),
   task("4", "lavoro", "Candidatura: Azienda A", "Scrivere la lettera", 1),
-  task("5", "progetti", "Portfolio online", "Scegliere 3 progetti da mostrare", 0),
+  task("5", "progetti", "Portfolio online", "Scegliere 3 progetti da mostrare", 0, "14:30"),
   task("6", "progetti", "Portfolio online", "Scrivere le descrizioni", 4),
   task("7", "vacanze", "Vacanze di primavera", "Cercare il campus per i bambini", 1),
   task("8", "vacanze", "Vacanze di primavera", "Prenotare il campus", 10),

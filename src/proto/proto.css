@@ -1,34 +1,35 @@
-/* Palette calda ispirata ai planner tipo Daycalia; identità e icone proprie. */
+/* Palette neutra; il colore sta nelle schede, una tinta per area. */
 :root {
-  --color-background: #fbf1e7;
-  --color-surface: #fffaf5;
-  --color-border: #ecdccb;
-  --color-text-primary: #33261f;
-  --color-text-secondary: #7d6a5d;
-  --accent: #a94b2a;
-  --accent-soft: #f4dfd0;
-  --soft-shadow: 0 2px 10px rgb(120 70 40 / 8%);
+  --color-background: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-border: #e2e4e9;
+  --color-text-primary: #1f2229;
+  --color-text-secondary: #646a76;
+  --accent: #b4532c;
+  --accent-soft: #eceef2;
+  --soft-shadow: 0 1px 2px rgb(20 25 40 / 6%), 0 4px 14px rgb(20 25 40 / 5%);
+  --ink: #1d1f24;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: #1d1714;
-    --color-surface: #29211d;
-    --color-border: #43362f;
-    --color-text-primary: #f7ece2;
-    --color-text-secondary: #c0ab9c;
-    --accent: #e07a54;
-    --accent-soft: #4a2e22;
+    --color-background: #141519;
+    --color-surface: #1e2026;
+    --color-border: #31343d;
+    --color-text-primary: #eef0f4;
+    --color-text-secondary: #a6adba;
+    --accent: #d9734a;
+    --accent-soft: #2b2e36;
     --soft-shadow: none;
   }
 }
-body { background: linear-gradient(var(--accent-soft), var(--color-background) 280px) no-repeat var(--color-background); }
+body { background: var(--color-background); }
 .page { max-width: 720px; padding-bottom: 96px; }
-.page > h1 { font-family: Georgia, "Times New Roman", serif; font-size: var(--font-size-2xl); }
+.page > h1 { font-weight: 800; letter-spacing: -0.02em; font-size: var(--font-size-2xl); }
 .page > h1 small { font-family: var(--font-family-primary); font-size: var(--font-size-xs); font-weight: 400; background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; vertical-align: middle; }
 
 .proto { display: flex; flex-direction: column; gap: var(--space-sm); }
 .proto[hidden] { display: none; }
-.proto h2 { font-family: Georgia, "Times New Roman", serif; font-size: var(--font-size-3xl); line-height: 1.2; margin: var(--space-sm) 0 0; }
+.proto h2 { font-weight: 800; letter-spacing: -0.02em; font-size: var(--font-size-3xl); line-height: 1.2; margin: var(--space-sm) 0 0; }
 .proto h3 { margin: var(--space-md) 0 var(--space-xs); font-size: var(--font-size-base); }
 .proto h3 small { display: inline; font-weight: 400; }
 .proto small { display: block; color: var(--color-text-secondary); font-size: var(--font-size-xs); }
@@ -43,9 +44,13 @@ body { background: linear-gradient(var(--accent-soft), var(--color-background) 2
 .page .proto .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0; min-width: 0; border: 0; background: none; font-size: 11px; line-height: 1.2; color: var(--color-text-secondary); }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .page .proto .tabs button[aria-current] { background: var(--accent-soft); color: var(--accent); }
+.page .proto button.add { position: fixed; z-index: 11; right: 16px; bottom: calc(76px + var(--mobile-safe-area-bottom)); min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
 @media (min-width: 1100px) {
-  .tabs { top: 24px; bottom: auto; left: calc(50% - 540px); right: auto; width: 160px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--color-border); border-radius: 20px; padding: 8px; }
-  .page .proto .tabs button { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 12px; font-size: var(--font-size-sm); }
+  .page { max-width: 1200px; padding-left: 220px; }
+  .tabs { top: 16px; bottom: 16px; left: calc(max(0px, 50% - 600px) + 16px); right: auto; width: 188px; display: flex; flex-direction: column; gap: 4px; background: #23252c; border: 0; border-radius: 22px; padding: 12px; }
+  .page .proto .tabs button { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 12px; font-size: var(--font-size-sm); color: #c9cdd6; }
+  .page .proto .tabs button[aria-current] { background: #3a3d46; color: #fff; }
+  .page .proto button.add { left: calc(max(0px, 50% - 600px) + 28px); right: auto; width: 164px; bottom: 28px; border-radius: 14px; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
@@ -61,15 +66,20 @@ body { background: linear-gradient(var(--accent-soft), var(--color-background) 2
 .proto progress { width: 100%; height: 8px; accent-color: var(--accent); }
 
 .item, .due, .event, .day { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 18px; box-shadow: var(--soft-shadow); }
-.item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 64px; padding: var(--space-sm) var(--space-md); border-left: 6px solid var(--area); }
+.item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 64px; padding: var(--space-sm) var(--space-md); background: var(--area); border-color: transparent; color: var(--ink); font-weight: 600; }
 .item label { display: flex; align-items: center; gap: var(--space-sm); flex: 1; min-width: 0; }
+.proto .item small { color: rgb(0 0 0 / 68%); font-weight: 400; }
+.proto .item input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ink); color-scheme: light; }
+.proto .item:has(input:checked) { opacity: 0.55; }
+.page .proto .item button, .page .proto .item select { background: rgb(255 255 255 / 65%); border-color: transparent; color: var(--ink); }
+.proto .item a.maps { color: var(--ink); }
 .page .proto .item select { max-width: 8.5rem; }
 .day { padding: var(--space-sm) var(--space-md); min-height: var(--ref-size-44); }
 .day h3 { margin-top: 0; }
 .day .item { box-shadow: none; }
 .due, .event { padding: var(--space-md); }
 .event { border-top: 6px solid var(--area); }
-.event summary { cursor: pointer; font-family: Georgia, "Times New Roman", serif; font-size: var(--font-size-xl); font-weight: 700; min-height: var(--ref-size-44); }
+.event summary { cursor: pointer; font-weight: 800; letter-spacing: -0.02em; font-size: var(--font-size-xl); font-weight: 700; min-height: var(--ref-size-44); }
 .event summary small { font-family: var(--font-family-primary); font-weight: 400; }
 .due summary { display: grid; grid-template-columns: 3.5rem auto 1fr; align-items: center; gap: var(--space-sm); cursor: pointer; }
 .due summary > b { font-size: var(--font-size-4xl); color: var(--area); text-align: right; }
@@ -86,3 +96,46 @@ body { background: linear-gradient(var(--accent-soft), var(--color-background) 2
 .leave { background: var(--accent-soft); border-radius: 14px; padding: var(--space-md); margin: var(--space-sm) 0 0; }
 .leave b { font-size: var(--font-size-2xl); }
 .proto a.maps { display: block; color: var(--accent); font-weight: 600; font-size: var(--font-size-sm); white-space: nowrap; }
+
+.title { display: flex; align-items: center; gap: var(--space-sm); }
+.title .date { width: 56px; height: 56px; border-radius: 14px; }
+.date { background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); box-shadow: var(--soft-shadow); }
+.proto .date small { color: var(--accent); font-weight: 700; }
+
+.today { display: grid; gap: var(--space-md); }
+.today > div { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.schedule { display: none; }
+@media (min-width: 1100px) {
+  .today { grid-template-columns: 1fr 280px; align-items: start; }
+  .schedule { display: block; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 18px; padding: var(--space-md); }
+}
+.hours { position: relative; margin-top: var(--space-sm); }
+.hours > span { display: block; height: 40px; border-top: 1px solid var(--color-border); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.hours > div { position: absolute; left: 48px; right: 0; height: 38px; overflow: hidden; padding: 2px 8px; border-radius: 8px; background: var(--area); color: var(--ink); font-size: var(--font-size-xs); font-weight: 600; }
+
+@media (min-width: 1100px) {
+  .week { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; gap: var(--space-sm); overflow-x: auto; padding-bottom: var(--space-sm); }
+  .week .day { padding: var(--space-sm); }
+  .week .item { flex-direction: column; align-items: stretch; padding: var(--space-sm); font-size: var(--font-size-sm); }
+  .page .proto .week .item select { max-width: none; width: 100%; }
+}
+
+.lanes { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 18px; box-shadow: var(--soft-shadow); }
+.lanes > div { position: relative; }
+.lanes .weeks { height: 32px; }
+.weeks span { position: absolute; top: 8px; font-size: var(--font-size-xs); color: var(--color-text-secondary); white-space: nowrap; }
+.lane { border-top: 1px solid var(--color-border); padding: 6px 0; }
+.lane > strong { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; font-size: var(--font-size-xs); }
+.lane > strong::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--area); }
+.lane > div { position: relative; height: 52px; }
+.page .proto .lane button { position: absolute; top: 2px; width: 156px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; text-align: left; background: var(--area); border-color: transparent; color: var(--ink); font-size: var(--font-size-xs); line-height: 1.2; overflow: hidden; }
+.lane button b { background: rgb(255 255 255 / 75%); border-radius: 8px; padding: 6px 8px; font-size: var(--font-size-base); }
+.now { position: absolute; top: 28px; bottom: 0; left: 4px; width: 2px; background: var(--accent); pointer-events: none; }
+
+.addbox { width: min(420px, calc(100vw - 32px)); margin: auto; border: 1px solid var(--color-border); border-radius: 22px; padding: var(--space-md); background: var(--color-surface); color: var(--color-text-primary); }
+.addbox::backdrop { background: rgb(15 18 25 / 45%); }
+.addbox form { display: flex; flex-direction: column; gap: var(--space-sm); }
+.addbox input, .addbox select { width: 100%; }
+.page .proto .addbox button[aria-pressed="true"], .page .proto .addbox button[type="submit"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.row { display: flex; gap: var(--space-sm); }
+.row > * { flex: 1; min-width: 0; }

@@ -5,6 +5,9 @@ import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { AREAS, DUES, JOBS, READY_LISTS, STAGES, TASKS, type Area, type Due, type Task } from "./data";
 import Events, { type Reminder } from "./Events";
+import AddDialog from "./AddDialog";
+import Schedule from "./Schedule";
+import Timeline from "./Timeline";
 import "./proto.css";
 
 const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro"] as const;
@@ -26,6 +29,16 @@ const ICONS: Record<Tab, string> = {
   Lavoro: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
 };
 
+const title = (text: string) => (
+  <header className="title">
+    <div className="date" aria-hidden="true">
+      <small>{new Date().toLocaleDateString("it-IT", { weekday: "short" })}</small>
+      <b>{new Date().getDate()}</b>
+    </div>
+    <h2>{text}</h2>
+  </header>
+);
+
 const color = (area: Area) => ({ "--area": AREAS[area].color }) as React.CSSProperties;
 
 export default function Prototype() {
@@ -37,6 +50,7 @@ export default function Prototype() {
   const [jobs, setJobs] = useState(JOBS);
   const [eventDay, setEventDay] = useState(7);
   const [notice, setNotice] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
   if (!isMounted) return <p className="muted">Carico…</p>;
 
@@ -121,7 +135,8 @@ export default function Prototype() {
       </div>
 
       {tab === "Oggi" && (
-        <>
+        <div className="today">
+          <div>
           <header className="hero">
             <div className="date" aria-hidden="true">
               <small>{new Date().toLocaleDateString("it-IT", { weekday: "short" })}</small>
@@ -141,13 +156,16 @@ export default function Prototype() {
               <ul>{tomorrow.map((t) => row(t))}</ul>
             </>
           )}
-        </>
+          </div>
+          <Schedule tasks={today} />
+        </div>
       )}
 
       {tab === "Settimana" && (
         <>
-          <h2>Settimana</h2>
+          {title("Settimana")}
           <p className="muted">Trascina un passo su un altro giorno, o scegli il giorno dal menu.</p>
+          <div className="week">
           {Array.from({ length: 7 }, (_, day) => (
             <section
               key={day}
@@ -168,17 +186,37 @@ export default function Prototype() {
               </ul>
             </section>
           ))}
+          </div>
         </>
       )}
 
       {tab === "Scadenze" && (
         <>
-          <h2>Scadenze</h2>
+          {title("Scadenze")}
+          <Timeline
+            dues={dues.filter((d) => !filter || d.area === filter)}
+            dayName={dayName}
+            onPick={(group) => {
+              setOpen(group);
+              setTimeout(() => document.getElementById(`due-${group}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+            }}
+          />
+          <h3>Prossime</h3>
           {dues.filter((d) => !filter || d.area === filter).sort((a, b) => a.day - b.day).map((d) => {
             const steps = tasks.filter((t) => t.group === d.group);
             const done = steps.filter((t) => t.done).length;
             return (
-              <details key={d.group} className="due" style={color(d.area)}>
+              <details
+                key={d.group}
+                id={`due-${d.group}`}
+                className="due"
+                style={color(d.area)}
+                open={open === d.group}
+                onToggle={(e) => {
+                  const isOpen = e.currentTarget.open;
+                  setOpen((current) => (isOpen ? d.group : current === d.group ? null : current));
+                }}
+              >
                 <summary>
                   <b>{d.day}</b><small>giorni</small>
                   <span>
@@ -188,6 +226,20 @@ export default function Prototype() {
                   </span>
                 </summary>
                 <ul>{steps.map((t) => row(t, <small>{dayName(t.day)}</small>))}</ul>
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const input = e.currentTarget.elements.namedItem("step") as HTMLInputElement;
+                    const text = input.value.trim();
+                    if (!text) return;
+                    setTasks([...tasks, { id: `${d.group}-${Date.now()}`, area: d.area, group: d.group, text, day: d.day, done: false }]);
+                    input.value = "";
+                  }}
+                >
+                  <input name="step" aria-label={`Nuovo passo per ${d.group}`} placeholder="Aggiungi un passo" />
+                  <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
+                </form>
               </details>
             );
           })}
@@ -238,6 +290,22 @@ export default function Prototype() {
           ))}
         </>
       )}
+
+      <AddDialog
+        onTask={(task) => {
+          // Oltre la settimana l'attività diventa anche una scadenza, per non perderla.
+          const later = task.day > 6;
+          setTasks([...tasks, { ...task, id: `mia-${Date.now()}`, group: later ? task.text : "Aggiunta da me", done: false }]);
+          if (later && !dues.some((d) => d.group === task.text)) setDues([...dues, { group: task.text, area: task.area, day: task.day }]);
+          setFilter(null);
+          setTab(later ? "Scadenze" : task.day === 0 ? "Oggi" : "Settimana");
+        }}
+        onDue={(due) => {
+          if (!dues.some((d) => d.group === due.group)) setDues([...dues, due]);
+          setFilter(null);
+          setTab("Scadenze");
+        }}
+      />
     </div>
   );
 }
