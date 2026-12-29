@@ -17,7 +17,7 @@ It covers family life, holidays, personal projects and job search. The interface
 - **Push notifications** with the app closed (Web Push).
 - **Installable PWA** with home screen shortcuts.
 - **Sync across devices** after signing in with Google; without an account, data stays in the browser.
-- **AI suggestions** (optional, implemented but not enabled on the live app): Claude proposes what to prepare from the event details.
+- **AI suggestions** (optional, for allow-listed accounts): Claude proposes what to prepare from the event details.
 
 ## Stack
 

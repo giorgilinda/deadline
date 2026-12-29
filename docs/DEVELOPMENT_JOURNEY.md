@@ -48,6 +48,6 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 
 ## Next steps
 
-- Enable and evaluate the AI suggestions with real events.
+- Evaluate the AI suggestions (now configured on the live app) with real events.
 - Rename the prototype folders and remove the leftover first-version code.
 - Handle simultaneous edits from two devices better than "last save wins".
