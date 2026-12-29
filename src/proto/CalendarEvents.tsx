@@ -5,6 +5,7 @@ import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
 import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
+import Today from "./Today";
 import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
@@ -21,6 +22,9 @@ interface Props {
   onToggle: (id: string) => void;
   onConfirm: (list: Confirmation[]) => void;
   areas: Areas;
+  /** "Oggi" mostra il riepilogo, altrimenti l'elenco completo degli eventi. */
+  screen: "oggi" | "eventi";
+  onTomorrow: (id: string) => void;
 }
 
 const MODES: Record<Mode, string> = { walking: "A piedi", driving: "In auto", transit: "Con i mezzi", bicycling: "In bici" };
@@ -51,7 +55,7 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
-export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas, screen, onTomorrow }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -114,9 +118,9 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
     .sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`) || Number(!areaOf(a)) - Number(!areaOf(b)));
   const shown = tidy(upcoming).map(view);
 
-  // I modelli salvati si attivano da soli sulle nuove date.
+  // Ogni evento attiva da solo i suoi promemoria, tranne quelli eliminati a mano.
   useEffect(() => {
-    const due = shown.filter((v) => v.plan.auto && !added.includes(v.group) && !hidden.includes(v.group));
+    const due = shown.filter((v) => !added.includes(v.group) && !hidden.includes(v.group));
     if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders })));
   });
 
@@ -132,6 +136,16 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
     }
     setAsking("");
   };
+
+  if (screen === "oggi") {
+    return (
+      <>
+        {(!events || message.startsWith("Non riesco")) && <button onClick={refresh}>Collega Google Calendar</button>}
+        {message.startsWith("Non riesco") && <p className="muted" role="alert">{message}</p>}
+        <Today items={shown} tasks={tasks} areas={areas} dayName={dayName} onToggle={onToggle} onTomorrow={onTomorrow} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -317,7 +331,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             </button>
             {plan.auto && (
               <p className="muted">
-                Salvato come modello per “{event.title}”: le prossime volte si attiva da solo.{" "}
+                Salvato come modello per “{event.title}”: le prossime volte usa queste scelte.{" "}
                 <button onClick={() => set({ auto: false })}>Non ripetere</button>
               </p>
             )}

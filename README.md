@@ -12,7 +12,8 @@ It covers family life, holidays, personal projects and job search. The interface
 - **Reminders per event**: things to bring and things to do, each a chosen number of days before. All of them can be edited or deleted.
 - **Templates**: save a plan once and reuse it on similar events.
 - **Travel**: departure time and a Google Maps directions link; online events skip it.
-- **Views**: Events, Today, Week (drag and drop) and a Deadlines timeline, with custom coloured areas.
+- **Today** (main screen): the next appointment with leave time, route and things to bring, what to prepare today, and the steps of each upcoming event. Reminders are switched on automatically for every event.
+- **Other views**: Events, Week (drag and drop) and a Deadlines timeline, with custom coloured areas.
 - **Push notifications** with the app closed (Web Push).
 - **Installable PWA** with home screen shortcuts.
 - **Sync across devices** after signing in with Google; without an account, data stays in the browser.

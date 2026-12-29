@@ -16,11 +16,11 @@ import { useSyncedState } from "./useSyncedState";
 import { withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
 import CalendarEvents from "./CalendarEvents";
-import Schedule from "./Schedule";
+import Today from "./Today";
 import Timeline from "./Timeline";
 import "./proto.css";
 
-const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Opzioni"] as const;
+const TABS = ["Oggi", "Eventi", "Settimana", "Scadenze", "Opzioni"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
@@ -53,7 +53,7 @@ export default function Prototype() {
   const [tab, setTab] = useState<Tab>(() => {
     // Le scorciatoie dell'icona aprono direttamente una schermata.
     const wanted = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("scheda");
-    return TABS.find((name) => name === wanted) ?? "Eventi";
+    return TABS.find((name) => name === wanted) ?? "Oggi";
   });
   const [filter, setFilter] = useState<Area | null>(null);
   const { state, update, ready, account, status } = useSyncedState();
@@ -120,9 +120,6 @@ export default function Prototype() {
     setOpen(group);
   };
 
-  const today = shown.filter((t) => t.day === 0 || (t.day < 0 && !t.done)).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
-  const tomorrow = shown.filter((t) => t.day === 1);
-
   return (
     <div className="proto">
       <nav aria-label="Schermate" className="tabs">
@@ -134,7 +131,7 @@ export default function Prototype() {
         ))}
       </nav>
 
-      {(tab === "Oggi" || tab === "Settimana" || tab === "Scadenze") && (
+      {(tab === "Settimana" || tab === "Scadenze") && (
         <div className="chips">
           {Object.keys(areas).map((a) => (
             <button key={a} style={color(a)} aria-pressed={filter === a} onClick={() => setFilter(filter === a ? null : a)}>
@@ -144,7 +141,8 @@ export default function Prototype() {
         </div>
       )}
 
-      <div hidden={tab !== "Eventi"} className="proto">
+      {tab === "Oggi" && title("Oggi")}
+      <div hidden={tab !== "Eventi" && tab !== "Oggi"} className="proto">
         {account ? (
           <CalendarEvents
             plans={plans}
@@ -158,42 +156,18 @@ export default function Prototype() {
             onToggle={toggle}
             onConfirm={confirmEvents}
             areas={areas}
+            screen={tab === "Oggi" ? "oggi" : "eventi"}
+            onTomorrow={(id) => move(id, 1)}
           />
         ) : (
           <>
+            {tab === "Oggi" && <Today items={[]} tasks={tasks} areas={areas} dayName={dayName} onToggle={toggle} onTomorrow={(id) => move(id, 1)} />}
             <p className="muted">Accedi con Google per vedere gli eventi del tuo calendario.</p>
             <button onClick={() => void signIn()}>Accedi con Google</button>
             {status.startsWith("Accesso") && <p role="alert">{status}</p>}
           </>
         )}
       </div>
-
-      {tab === "Oggi" && (
-        <div className="today">
-          <div>
-          <header className="hero">
-            <div className="date" aria-hidden="true">
-              <small>{new Date().toLocaleDateString("it-IT", { weekday: "short" })}</small>
-              <b>{new Date().getDate()}</b>
-            </div>
-            <div>
-              <h2>Oggi</h2>
-              <p className="muted">{today.filter((t) => t.done).length} di {today.length} fatte</p>
-              <progress aria-label="Avanzamento di oggi" value={today.filter((t) => t.done).length} max={today.length || 1} />
-            </div>
-          </header>
-          <ul>{today.map((t) => row(t, <button onClick={() => move(t.id, 1)}>Domani</button>))}</ul>
-          {today.length === 0 && <p className="muted">Niente per oggi.</p>}
-          {tomorrow.length > 0 && (
-            <>
-              <h3>Da preparare stasera per domani</h3>
-              <ul>{tomorrow.map((t) => row(t))}</ul>
-            </>
-          )}
-          </div>
-          <Schedule tasks={today} areas={areas} />
-        </div>
-      )}
 
       {tab === "Settimana" && (
         <>
@@ -349,11 +323,6 @@ export default function Prototype() {
           if (later && !dues.some((d) => d.group === task.text)) setDues([...dues, { group: task.text, area: task.area, day: task.day }]);
           setFilter(null);
           setTab(later ? "Scadenze" : task.day === 0 ? "Oggi" : "Settimana");
-        }}
-        onDue={(due) => {
-          if (!dues.some((d) => d.group === due.group)) setDues([...dues, due]);
-          setFilter(null);
-          setTab("Scadenze");
         }}
       />
     </div>
