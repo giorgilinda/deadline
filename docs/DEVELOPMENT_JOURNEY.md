@@ -25,6 +25,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 | 11 | Control | Editable reminders, custom areas, online events, lighter UI | Suggestions must be a starting point, not a fixed list |
 | 12 | Templates | Create, edit and delete; merged with the ready-made lists | The two concepts were confusing |
 | 13 | Calendars and deadlines | Choose calendars and default areas; compact timeline; edit and delete deadlines | Daily use with real calendars |
+| 14 | "Today" first | Main screen shows the next appointment (leave time, route, things to bring), today’s preparation and the steps of each event; reminders switch on automatically; a single "Add" form | Reminders still had to be activated by hand, only "Today" was useful, and "task vs deadline" was unclear |
 
 ## Problems solved along the way
 
@@ -41,6 +42,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 - A prototype with sample data exposed a wrong direction before any backend work.
 - Testing on the real phone found problems that automated tests could not.
 - Features that overlap confuse users; merging them was better than explaining them.
+- A prototype must keep the core idea: the first variants of the new main screen looked like a to-do list, and only the event-centred ones answered the question.
 
 ## Next steps
 
