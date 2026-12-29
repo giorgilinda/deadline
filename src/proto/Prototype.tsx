@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
+import { signIn } from "@/lib/supabase";
 import { AREAS, READY_LISTS, STAGES, type Area, type Due, type Task } from "./data";
-import Account from "./Account";
+import Settings from "./Settings";
 import { useSyncedState } from "./useSyncedState";
 import type { AppState } from "./state";
 import type { Reminder } from "./plan";
@@ -14,7 +15,7 @@ import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
 
-const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro"] as const;
+const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro", "Opzioni"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
@@ -31,6 +32,7 @@ const ICONS: Record<Tab, string> = {
   Eventi: "M12 21s7-6.2 7-12A7 7 0 0 0 5 9c0 5.800 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
   "Liste pronte": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   Lavoro: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+  Opzioni: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
 
 const title = (text: string) => (
@@ -119,8 +121,6 @@ export default function Prototype() {
 
   return (
     <div className="proto">
-      <Account account={account} status={status} />
-
       <nav aria-label="Schermate" className="tabs">
         {TABS.map((name) => (
           <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
@@ -152,7 +152,11 @@ export default function Prototype() {
             onConfirm={confirmEvents}
           />
         ) : (
-          <p className="muted">Accedi con Google per vedere gli eventi del tuo calendario.</p>
+          <>
+            <p className="muted">Accedi con Google per vedere gli eventi del tuo calendario.</p>
+            <button onClick={() => void signIn()}>Accedi con Google</button>
+            {status.startsWith("Accesso") && <p role="alert">{status}</p>}
+          </>
         )}
       </div>
 
@@ -312,6 +316,10 @@ export default function Prototype() {
           ))}
         </>
       )}
+
+      <div hidden={tab !== "Opzioni"} className="proto">
+        <Settings account={account} status={status} />
+      </div>
 
       <AddDialog
         onTask={(task) => {
