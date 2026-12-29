@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+// Il browser può contattare solo questo sito e, se configurato, il progetto Supabase.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const connectSrc = ["'self'", ...(supabaseUrl ? [new URL(supabaseUrl).origin] : [])].join(" ");
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
@@ -17,7 +21,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: https:",
               "font-src 'self'",
-              "connect-src 'self'",
+              `connect-src ${connectSrc}`,
               "frame-src 'self'",
               "object-src 'none'",
               "base-uri 'self'",
