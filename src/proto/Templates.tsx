@@ -1,7 +1,7 @@
 import React from "react";
 import { knownArea, type Areas } from "./data";
 import type { Plan } from "./plan";
-import { WHEN_LABEL } from "./travel";
+import { whenLabel } from "./travel";
 
 interface Props {
   plans: Record<string, Plan>;
@@ -64,7 +64,7 @@ export default function Templates({ plans, areas, onChange }: Props) {
               <div key={i} className="row">
                 <input aria-label="Cosa fare" value={todo.text} onChange={(e) => set({ text: e.target.value })} />
                 {todo.when ? (
-                  <small>{WHEN_LABEL[todo.when]}</small>
+                  <small>{whenLabel(todo.when, todo.early)}</small>
                 ) : (
                   <input type="number" min={0} aria-label="Giorni prima" value={todo.before} style={{ flex: "0 0 4.5rem" }} onChange={(e) => set({ before: Math.max(0, Number(e.target.value) || 0) })} />
                 )}

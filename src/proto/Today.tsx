@@ -3,7 +3,7 @@ import type { ShownEvent } from "@/lib/calendar";
 import { areaInfo, type Areas, type Task } from "./data";
 import EditForm, { type Edited } from "./EditForm";
 import { anchorsOf, type Plan, type Reminder } from "./plan";
-import { leaveAt, mapsUrl, WHEN_LABEL } from "./travel";
+import { leaveAt, mapsUrl, whenLabel } from "./travel";
 
 export interface TodayEvent {
   event: ShownEvent;
@@ -81,6 +81,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
           day={t.day}
           time={t.time}
           when={t.when}
+          early={t.early}
           anchors={anchorsFor(t.group)}
           onCancel={() => setEditingTask("")}
           onSave={(value) => {
@@ -93,7 +94,7 @@ export default function Today({ items, tasks, areas, dayName, actions, renderEdi
       <li key={t.id} className={due(t) ? "step is-today" : "step"}>
         <label>
           <input type="checkbox" checked={t.done} onChange={() => actions.onToggle(t.id)} />
-          <span className={t.done ? "done" : undefined}>{t.text}<small>{note}{t.when ? ` · ${WHEN_LABEL[t.when]}` : ""}</small></span>
+          <span className={t.done ? "done" : undefined}>{t.text}<small>{note}{t.when ? ` · ${whenLabel(t.when, t.early)}` : ""}</small></span>
         </label>
         <span className="tools">
           {extra}

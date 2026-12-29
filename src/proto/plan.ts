@@ -1,6 +1,6 @@
 import type { CalendarEvent } from "@/lib/calendar";
 import { READY_LISTS, type Area } from "./data";
-import { leaveAt, mapsUrl, type Anchors, type Mode, type When } from "./travel";
+import { leaveAt, mapsUrl, momentFor, type Anchors, type Mode, type When } from "./travel";
 
 export interface Reminder {
   /** Identifica il promemoria anche se il testo viene cambiato. */
@@ -10,13 +10,14 @@ export interface Reminder {
   time?: string;
   url?: string;
   when?: When;
+  early?: number;
 }
 
 /** Le scelte fatte per un evento del calendario. */
 export interface Plan {
   area: Area;
   bring: string[];
-  todos: { text: string; before: number; time?: string; when?: When }[];
+  todos: { text: string; before: number; time?: string; when?: When; early?: number }[];
   place: string;
   mode: Mode;
   minutes: number;
@@ -29,7 +30,7 @@ export interface Plan {
   online?: boolean;
   /** Promemoria cambiati o eliminati a mano. */
   /** `when: "at"` vuol dire giorno e ora precisi, anche se il passo seguiva l'evento. */
-  changes?: Record<string, { text?: string; before?: number; time?: string; when?: When | "at"; off?: boolean }>;
+  changes?: Record<string, { text?: string; before?: number; time?: string; when?: When | "at"; early?: number; off?: boolean }>;
 }
 
 const REMOTE = /\b(online|on-line|videochiamata|video ?call|call|chiamata|telefonata|webinar|zoom|teams)\b|meet\.google|google meet/i;
@@ -92,6 +93,7 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
     day: before(t.before),
     ...(t.time ? { time: t.time } : {}),
     ...(t.when ? { when: t.when } : {}),
+    ...(t.early ? { early: t.early } : {}),
   }));
   const anchors = anchorsOf(event, day, plan);
   if (list) {
@@ -119,10 +121,12 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
     const when = change?.when ?? next.when;
     if (!when || when === "at") {
       delete next.when;
+      delete next.early;
       return [next];
     }
     // Se non c'è più un'ora di uscita, vale l'ora dell'evento.
-    return [{ ...next, ...(anchors[when] ?? anchors.event), when }];
+    const early = change?.when ? change.early : next.early;
+    return [{ ...next, ...momentFor(anchors, when, early), when, early }];
   });
 }
 
@@ -138,7 +142,7 @@ export function templateFrom(
   plan: Plan,
   day: number,
   reminders: Reminder[],
-  tasks: { key?: string; text: string; day: number; time?: string; when?: When; edited?: boolean }[],
+  tasks: { key?: string; text: string; day: number; time?: string; when?: When; early?: number; edited?: boolean }[],
   removed: string[],
 ): Plan {
   const changes: NonNullable<Plan["changes"]> = { ...plan.changes };
@@ -150,7 +154,7 @@ export function templateFrom(
       ...changes[task.key],
       ...(task.text !== shown?.text ? { text: task.text } : {}),
       ...(task.when
-        ? { when: task.when }
+        ? { when: task.when, early: task.early }
         : {
             ...(task.day !== shown?.day ? { before: day - task.day } : {}),
             ...(task.time && task.time !== shown?.time ? { time: task.time } : {}),

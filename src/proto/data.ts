@@ -34,6 +34,8 @@ export interface Task {
   url?: string;
   /** Se c'è, giorno e ora seguono l'evento. */
   when?: When;
+  /** Minuti di anticipo rispetto a quel momento. */
+  early?: number;
   /** Presente per i promemoria nati da un evento del calendario. */
   key?: string;
   /** Cambiato a mano: il calendario non lo sovrascrive. */

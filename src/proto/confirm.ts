@@ -1,6 +1,6 @@
 import type { Area, Due, Task } from "./data";
 import type { Reminder } from "./plan";
-import type { Anchors } from "./travel";
+import { momentFor, type Anchors } from "./travel";
 
 export interface Confirmation {
   group: string;
@@ -23,7 +23,7 @@ export function confirmGroups(tasks: Task[], dues: Due[], list: Confirmation[]) 
     // I passi aggiunti a mano hanno l'orario nell'id.
     const kept = old
       .filter((t) => t.edited || (!t.key && /-\d{13}$/.test(t.id)))
-      .map((t) => (t.when && anchors ? { ...t, ...(anchors[t.when] ?? anchors.event) } : t));
+      .map((t) => (t.when && anchors ? { ...t, ...momentFor(anchors, t.when, t.early) } : t));
     const keptKeys = new Set(kept.map((t) => t.key));
     dues = [...dues.filter((d) => d.group !== group), { group, area, day, ...(removed.length ? { removed } : {}) }];
     tasks = [

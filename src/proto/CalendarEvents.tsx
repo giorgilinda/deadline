@@ -7,7 +7,7 @@ import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
 import Today, { type TaskActions, type TodayEvent } from "./Today";
 import { anchorsOf, applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
-import { leaveAt, mapsUrl, type Mode, WHEN_LABEL } from "./travel";
+import { leaveAt, mapsUrl, type Mode, momentFor, whenLabel } from "./travel";
 
 interface Props {
   calendarAreas: Record<string, string>;
@@ -130,7 +130,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
       const anchors = anchorsOf(v.event, v.day, v.plan);
       return tasks.some((t) => {
         if (t.group !== v.group || !t.when) return false;
-        const at = anchors[t.when] ?? anchors.event;
+        const at = momentFor(anchors, t.when, t.early);
         return t.day !== at.day || t.time !== at.time;
       });
     };
@@ -217,7 +217,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             <ul className="plain">
               {plan.todos.map((todo) => (
                 <li key={todo.text} className="entry">
-                  <span>{todo.text} <small>{todo.when ? WHEN_LABEL[todo.when] : `${todo.before} giorni prima${todo.time ? ` alle ${todo.time}` : ""}`}</small></span>
+                  <span>{todo.text} <small>{todo.when ? whenLabel(todo.when, todo.early) : `${todo.before} giorni prima${todo.time ? ` alle ${todo.time}` : ""}`}</small></span>
                   <button aria-label={`Togli ${todo.text}`} onClick={() => set({ todos: plan.todos.filter((t) => t.text !== todo.text) })}>✕</button>
                 </li>
               ))}
@@ -228,7 +228,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
               anchors={anchorsOf(event, day, plan)}
               onSave={(next) => {
                 if (plan.todos.some((t) => t.text === next.text)) return;
-                set({ todos: [...plan.todos, { text: next.text, before: Math.max(0, day - next.day), time: next.when ? undefined : next.time, when: next.when }] });
+                set({ todos: [...plan.todos, { text: next.text, before: Math.max(0, day - next.day), time: next.when ? undefined : next.time, when: next.when, early: next.early }] });
               }}
             />
 
@@ -285,10 +285,11 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                         day={r.day}
                         time={r.time ?? "19:00"}
                         when={r.when}
+                        early={r.early}
                         anchors={anchorsOf(event, day, plan)}
                         onCancel={() => setEditing("")}
                         onSave={(next) => {
-                          change(r.key, { text: next.text, before: day - next.day, time: next.time, when: next.when ?? "at" });
+                          change(r.key, { text: next.text, before: day - next.day, time: next.time, when: next.when ?? "at", early: next.early });
                           setEditing("");
                         }}
                       />

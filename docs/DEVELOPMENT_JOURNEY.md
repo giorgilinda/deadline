@@ -30,6 +30,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 | 16 | Templates on request | A template is created only with "create from this event" and keeps everything shown on it; using a template no longer creates another one | Templates piled up on their own, and did not contain all the changes made to an event |
 | 17 | Reminder timing | Each event reminder can use a specific day and time, the event time, or the leave time | "Days before" could not express "when the event starts" or "when I have to leave" |
 | 18 | Leave time without a place | "At leave time" is offered for any timed, in-person event | The option was missing for events with no location in the calendar |
+| 19 | Advance notice | Reminders tied to the event or to leaving can fire some minutes before | Being reminded exactly when leaving is too late to get ready |
 
 ## Problems solved along the way
 

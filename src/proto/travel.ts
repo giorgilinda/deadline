@@ -30,3 +30,14 @@ export const leaveAt = (arriveBy: string, minutesBefore: number): { time: string
   const pad = (n: number) => String(n).padStart(2, "0");
   return { time: `${pad(Math.floor(rest / 60))}:${pad(rest % 60)}`, dayShift };
 };
+
+/** Il momento agganciato, con l'eventuale anticipo in minuti. */
+export function momentFor(anchors: Anchors, when: When, early = 0): Moment {
+  const anchor = anchors[when] ?? anchors.event;
+  if (!anchor.time || !early) return anchor;
+  const { time, dayShift } = leaveAt(anchor.time, early);
+  return { day: Math.max(0, anchor.day + dayShift), time };
+}
+
+export const whenLabel = (when: When, early?: number) =>
+  early ? `${early} min prima ${when === "event" ? "dell'evento" : "dell'uscita"}` : WHEN_LABEL[when];

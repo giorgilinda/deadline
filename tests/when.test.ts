@@ -35,3 +35,16 @@ describe("ora di uscita senza luogo", () => {
     expect(list.find((r) => r.key === "leave")).toBeUndefined();
   });
 });
+
+describe("anticipo", () => {
+  it("si toglie dall'ora di uscita e resta nel modello", () => {
+    const early = { ...plan, todos: [{ text: "Prepara lo zaino", before: 0, when: "leave" as const, early: 30 }] };
+    const [first] = planReminders(event, 4, early).filter((r) => r.text === "Prepara lo zaino");
+    expect(first).toMatchObject({ day: 4, time: "09:00", early: 30 });
+  });
+
+  it("può finire al giorno prima", () => {
+    const early = { ...plan, todos: [{ text: "Zaino", before: 0, when: "event" as const, early: 660 }] };
+    expect(planReminders(event, 4, early).find((r) => r.text === "Zaino")).toMatchObject({ day: 3, time: "23:00" });
+  });
+});
