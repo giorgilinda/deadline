@@ -11,6 +11,10 @@ export interface AppState {
   plans?: Record<string, Plan>;
   /** Vero quando le liste pronte sono già tra i modelli salvati. */
   readyLists?: boolean;
+  /** Scadenze eliminate: non si riattivano da sole. */
+  hidden?: string[];
+  /** Calendari da leggere o no, per id. Senza voce vale la scelta fatta in Google. */
+  calendarsOn?: Record<string, boolean>;
   /** Area predefinita per gli eventi di ogni calendario, per id. */
   calendarAreas?: Record<string, string>;
 }

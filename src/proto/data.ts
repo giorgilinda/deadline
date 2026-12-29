@@ -32,12 +32,16 @@ export interface Task {
   url?: string;
   /** Presente per i promemoria nati da un evento del calendario. */
   key?: string;
+  /** Cambiato a mano: il calendario non lo sovrascrive. */
+  edited?: boolean;
 }
 
 export interface Due {
   group: string;
   area: Area;
   day: number;
+  /** Promemoria del calendario eliminati. */
+  removed?: string[];
 }
 
 export const DUES: Due[] = [

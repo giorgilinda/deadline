@@ -10,10 +10,12 @@ import EditForm from "./EditForm";
 import Settings from "./Settings";
 import Templates from "./Templates";
 import Calendars from "./Calendars";
+import DueForm from "./DueForm";
+import { confirmGroups, type Confirmation } from "./confirm";
 import { useSyncedState } from "./useSyncedState";
 import { withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
-import CalendarEvents, { type Confirmation } from "./CalendarEvents";
+import CalendarEvents from "./CalendarEvents";
 import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
@@ -90,21 +92,32 @@ export default function Prototype() {
     </li>
   );
 
-  const confirmEvents = (list: Confirmation[]) => {
-    // Riattivare sostituisce i promemoria del gruppo, mantenendo quelli già fatti.
-    let nextTasks = tasks;
-    let nextDues = dues;
-    for (const { group, area, day, reminders } of list) {
-      const done = new Set(nextTasks.filter((t) => t.group === group && t.done).flatMap((t) => [t.text, t.key]));
-      // I passi aggiunti a mano (id con l'orario) restano.
-      const manual = (t: Task) => !t.key && /-\d{13}$/.test(t.id);
-      nextDues = [...nextDues.filter((d) => d.group !== group), { group, area, day }];
-      nextTasks = [
-        ...nextTasks.filter((t) => t.group !== group || manual(t)),
-        ...reminders.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: done.has(r.key) || done.has(r.text) })),
-      ];
-    }
-    update({ dues: nextDues, tasks: nextTasks });
+  const hidden = state.hidden ?? [];
+  const confirmEvents = (list: Confirmation[]) =>
+    update({ ...confirmGroups(tasks, dues, list), hidden: hidden.filter((g) => !list.some((c) => c.group === g)) });
+
+  const deleteTask = (task: Task) =>
+    update({
+      tasks: tasks.filter((t) => t.id !== task.id),
+      dues: task.key ? dues.map((d) => (d.group === task.group ? { ...d, removed: [...(d.removed ?? []), task.key as string] } : d)) : dues,
+    });
+
+  const deleteDue = (group: string) => {
+    if (!window.confirm(`Eliminare “${group}” con tutti i suoi promemoria?`)) return;
+    update({ dues: dues.filter((d) => d.group !== group), tasks: tasks.filter((t) => t.group !== group), hidden: [...hidden, group] });
+  };
+
+  const saveDue = (old: Due, group: string, day: number) => {
+    if (group !== old.group && dues.some((d) => d.group === group)) return window.alert(`“${group}” c'è già.`);
+    const shift = day - old.day;
+    update({
+      dues: dues.map((d) => (d.group === old.group ? { ...d, group, day } : d)),
+      // I passi si spostano insieme alla scadenza.
+      tasks: tasks.map((t) => (t.group === old.group ? { ...t, group, id: t.id.replace(old.group, group), day: Math.max(0, t.day + shift), edited: true } : t)),
+      hidden: group === old.group ? hidden : [...hidden, old.group],
+    });
+    setEditing("");
+    setOpen(group);
   };
 
   const today = shown.filter((t) => t.day === 0 || (t.day < 0 && !t.done)).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
@@ -136,6 +149,8 @@ export default function Prototype() {
           <CalendarEvents
             plans={plans}
             calendarAreas={state.calendarAreas ?? {}}
+            calendarsOn={state.calendarsOn ?? {}}
+            hidden={hidden}
             onPlan={(id, plan) => setPlans({ ...plans, [id]: plan })}
             dayName={dayName}
             added={dues.map((d) => d.group)}
@@ -254,7 +269,7 @@ export default function Prototype() {
                         time={t.time}
                         onCancel={() => setEditing("")}
                         onSave={(next) => {
-                          setTasks(tasks.map((x) => (x.id === t.id ? { ...x, ...next } : x)));
+                          setTasks(tasks.map((x) => (x.id === t.id ? { ...x, ...next, edited: true } : x)));
                           setEditing("");
                         }}
                       />
@@ -262,13 +277,8 @@ export default function Prototype() {
                   ) : row(t, (
                     <span className="tools">
                       <small>{dayName(t.day)}</small>
-                      {/* I promemoria di un evento si cambiano dalla schermata Eventi. */}
-                      {!t.key && (
-                        <>
-                          <button aria-label={`Modifica ${t.text}`} onClick={() => setEditing(t.id)}>✎</button>
-                          <button aria-label={`Elimina ${t.text}`} onClick={() => setTasks(tasks.filter((x) => x.id !== t.id))}>✕</button>
-                        </>
-                      )}
+                      <button aria-label={`Modifica ${t.text}`} onClick={() => setEditing(t.id)}>✎</button>
+                      <button aria-label={`Elimina ${t.text}`} onClick={() => deleteTask(t)}>✕</button>
                     </span>
                   )))}
                 </ul>
@@ -286,6 +296,14 @@ export default function Prototype() {
                   <input name="step" aria-label={`Nuovo passo per ${d.group}`} placeholder="Aggiungi un passo" />
                   <button type="submit" style={{ flex: "none" }}>Aggiungi</button>
                 </form>
+                {editing === `due:${d.group}` ? (
+                  <DueForm due={d} onCancel={() => setEditing("")} onSave={(group, day) => saveDue(d, group, day)} />
+                ) : (
+                  <div className="row">
+                    <button onClick={() => setEditing(`due:${d.group}`)}>Modifica scadenza</button>
+                    <button onClick={() => deleteDue(d.group)}>Elimina scadenza</button>
+                  </div>
+                )}
               </details>
             );
           })}
@@ -294,7 +312,13 @@ export default function Prototype() {
 
       <div hidden={tab !== "Opzioni"} className="proto">
         <Settings account={account} status={status} />
-        <Calendars areas={areas} value={state.calendarAreas ?? {}} onChange={(calendarAreas) => update({ calendarAreas })} />
+        <Calendars
+          areas={areas}
+          value={state.calendarAreas ?? {}}
+          on={state.calendarsOn ?? {}}
+          onChange={(calendarAreas) => update({ calendarAreas })}
+          onToggle={(calendarsOn) => update({ calendarsOn })}
+        />
         <Templates plans={plans} areas={areas} onChange={setPlans} />
         <Areas
           areas={areas}

@@ -72,12 +72,12 @@ body { background: var(--color-background); }
 .day { padding: var(--space-sm) var(--space-md); min-height: var(--ref-size-44); }
 .day h3 { margin-top: 0; }
 .day .item { box-shadow: none; }
-.due, .event { padding: 6px 12px; border-left: 3px solid var(--area); }
+.due, .event { padding: 3px 10px; border-left: 3px solid var(--area); }
 .event summary { cursor: pointer; font-weight: 600; font-size: var(--font-size-base); min-height: var(--ref-size-44); }
 .event[open] { padding-bottom: 12px; }
 .event summary small { font-family: var(--font-family-primary); font-weight: 400; }
-.due summary { display: grid; grid-template-columns: 3.5rem auto 1fr; align-items: center; gap: var(--space-sm); cursor: pointer; }
-.due summary > b { font-size: var(--font-size-xl); color: var(--area); text-align: right; }
+.due summary { display: grid; grid-template-columns: 2rem auto 1fr; align-items: center; gap: var(--space-sm); cursor: pointer; }
+.due summary > b { font-size: var(--font-size-base); color: var(--area); text-align: right; }
 .due progress { accent-color: var(--area); }
 .check { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--ref-size-44); }
 .timeline { margin: 0; padding-left: var(--space-md); border-left: 2px solid var(--area); list-style: none; display: flex; flex-direction: column; gap: var(--space-md); }
@@ -122,9 +122,10 @@ body { background: var(--color-background); }
 .lane { border-top: 1px solid var(--color-border); padding: 6px 0; }
 .lane > strong { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; font-size: var(--font-size-xs); }
 .lane > strong::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--area); }
-.lane > div { position: relative; height: 52px; }
-.page .proto .lane button { position: absolute; top: 2px; width: 156px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; text-align: left; border-left: 3px solid var(--area); font-size: var(--font-size-xs); line-height: 1.2; overflow: hidden; }
-.lane button b { padding: 0 4px; font-size: var(--font-size-base); }
+.lane > div { position: relative; height: 30px; }
+.page .proto .lane button { position: absolute; top: 2px; min-height: 26px; height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 8px; text-align: left; border-left: 3px solid var(--area); border-radius: 6px; font-size: var(--font-size-xs); overflow: hidden; }
+.lane button span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane button b { flex: none; font-size: var(--font-size-xs); }
 .now { position: absolute; top: 28px; bottom: 0; left: 4px; width: 2px; background: var(--accent); pointer-events: none; }
 
 .addbox { width: min(420px, calc(100vw - 32px)); margin: auto; border: 1px solid var(--color-border); border-radius: 22px; padding: var(--space-md); background: var(--color-surface); color: var(--color-text-primary); }
@@ -154,3 +155,7 @@ body { background: var(--color-background); }
 .proto .template summary { cursor: pointer; min-height: 36px; align-content: center; }
 .proto .template input:not([type="checkbox"]) { min-width: 0; }
 .proto .template .row > input:first-child { flex: 1; }
+.proto .settings .calendar { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.proto .settings .calendar .check { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.proto .settings .calendar select { flex: 0 0 9.5rem; }
+.due progress { height: 4px; width: 100%; }

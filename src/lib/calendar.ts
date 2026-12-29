@@ -110,9 +110,9 @@ export function forgetCalendar() {
 }
 
 /** I calendari letti l'ultima volta. */
-export function readCalendars(): { id: string; name: string }[] {
+export function readCalendars(): { id: string; name: string; on?: boolean }[] {
   try {
-    return JSON.parse(localStorage.getItem(CALENDARS) ?? "[]") as { id: string; name: string }[];
+    return JSON.parse(localStorage.getItem(CALENDARS) ?? "[]") as { id: string; name: string; on?: boolean }[];
   } catch {
     return [];
   }
@@ -127,8 +127,8 @@ async function get<T>(token: string, path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Eventi dei prossimi `days` giorni da tutti i calendari visibili. */
-export async function fetchEvents(token: string, days = 60): Promise<CalendarEvent[]> {
+/** Eventi dei prossimi `days` giorni dai calendari scelti (di base quelli spuntati in Google). */
+export async function fetchEvents(token: string, days = 60, chosen: Record<string, boolean> = {}): Promise<CalendarEvent[]> {
   const from = new Date();
   from.setHours(0, 0, 0, 0);
   const query = new URLSearchParams({
@@ -139,13 +139,24 @@ export async function fetchEvents(token: string, days = 60): Promise<CalendarEve
     maxResults: "100",
   });
   const { items: calendars = [] } = await get<{ items?: { id: string; summary?: string; summaryOverride?: string; selected?: boolean; primary?: boolean }[] }>(token, "/users/me/calendarList");
-  const visible = calendars.filter((c) => c.selected || c.primary);
-  localStorage.setItem(CALENDARS, JSON.stringify(visible.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id }))));
+  const all = calendars.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id, on: Boolean(c.selected || c.primary) }));
+  localStorage.setItem(CALENDARS, JSON.stringify(all));
+  const wanted = all.filter((c) => chosen[c.id] ?? c.on);
+  let failure: unknown;
   const lists = await Promise.all(
-    visible.map(async (c) => {
-      const { items = [] } = await get<{ items?: GoogleEvent[] }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`);
-      return toEvents(items, c.id);
+    wanted.map(async (c) => {
+      try {
+        const { items = [] } = await get<{ items?: GoogleEvent[] }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`);
+        return toEvents(items, c.id);
+      } catch (error) {
+        // Un calendario illeggibile non deve nascondere gli altri.
+        failure = error;
+        return null;
+      }
     }),
-  );
+  ).then((results) => {
+    if (failure && results.every((r) => r === null)) throw failure;
+    return results.map((r) => r ?? []);
+  });
   return lists.flat().sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`));
 }

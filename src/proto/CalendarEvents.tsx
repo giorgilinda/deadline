@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import type { Confirmation } from "./confirm";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
@@ -9,6 +10,9 @@ import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 interface Props {
   calendarAreas: Record<string, string>;
+  calendarsOn: Record<string, boolean>;
+  /** Scadenze eliminate a mano. */
+  hidden: string[];
   plans: Record<string, Plan>;
   onPlan: (id: string, plan: Plan) => void;
   dayName: (day: number) => string;
@@ -17,13 +21,6 @@ interface Props {
   onToggle: (id: string) => void;
   onConfirm: (list: Confirmation[]) => void;
   areas: Areas;
-}
-
-export interface Confirmation {
-  group: string;
-  area: Area;
-  day: number;
-  reminders: Reminder[];
 }
 
 const MODES: Record<Mode, string> = { walking: "A piedi", driving: "In auto", transit: "Con i mezzi", bicycling: "In bici" };
@@ -54,13 +51,14 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
-export default function CalendarEvents({ calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
+  const chosen = JSON.stringify(calendarsOn);
   const load = useCallback(async (token: string) => {
     try {
-      const next = await fetchEvents(token);
+      const next = await fetchEvents(token, 60, JSON.parse(chosen) as Record<string, boolean>);
       setEvents(next);
       localStorage.setItem(EVENTS_CACHE, JSON.stringify(next));
       setMessage("Aggiornato dal calendario.");
@@ -69,7 +67,7 @@ export default function CalendarEvents({ calendarAreas, plans, onPlan, dayName, 
       if (/scope|credential/i.test((error as Error).message)) forgetToken();
       setMessage(`Non riesco a leggere il calendario: ${(error as Error).message}`);
     }
-  }, []);
+  }, [chosen]);
 
   useEffect(() => {
     const token = readToken();
@@ -112,13 +110,13 @@ export default function CalendarEvents({ calendarAreas, plans, onPlan, dayName, 
   };
   // Fra due copie dello stesso evento vince quella del calendario con un'area.
   const upcoming = (events ?? [])
-    .filter((e) => e.date >= today)
+    .filter((e) => e.date >= today && calendarsOn[e.calendar ?? ""] !== false)
     .sort((a, b) => `${a.date}${a.time ?? ""}`.localeCompare(`${b.date}${b.time ?? ""}`) || Number(!areaOf(a)) - Number(!areaOf(b)));
   const shown = tidy(upcoming).map(view);
 
   // I modelli salvati si attivano da soli sulle nuove date.
   useEffect(() => {
-    const due = shown.filter((v) => v.plan.auto && !added.includes(v.group));
+    const due = shown.filter((v) => v.plan.auto && !added.includes(v.group) && !hidden.includes(v.group));
     if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders })));
   });
 
