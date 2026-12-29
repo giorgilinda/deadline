@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
       for (const device of devices) {
         try {
-          await webpush.sendNotification(device.subscription, JSON.stringify(reminder));
+          await webpush.sendNotification(device.subscription, JSON.stringify(reminder), { urgency: "high" });
           sent++;
         } catch (failure) {
           const status = (failure as { statusCode?: number }).statusCode;

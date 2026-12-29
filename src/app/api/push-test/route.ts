@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   webpush.setVapidDetails(new URL(request.url).origin.replace(/^http:/, "https:"), publicKey, privateKey);
   const results = await Promise.allSettled(
-    data.map((row) => webpush.sendNotification(row.subscription as PushSubscription, JSON.stringify({ title: "Deadline", body: "Le notifiche funzionano." }))),
+    data.map((row) => webpush.sendNotification(row.subscription as PushSubscription, JSON.stringify({ title: "Deadline", body: "Le notifiche funzionano." }), { urgency: "high" })),
   );
   const failed = results.flatMap((r) => (r.status === "rejected" ? [(r.reason as { statusCode?: number }).statusCode ?? "?"] : []));
   const sent = results.length - failed.length;
