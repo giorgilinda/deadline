@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import type { Confirmation } from "./confirm";
+import { syncAlerts, type Confirmation } from "./confirm";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
@@ -20,6 +20,7 @@ interface Props {
   onTemplate: (name: string, plan: Plan) => void;
   /** Promemoria eliminati a mano da un evento. */
   removedOf: (group: string) => string[];
+  onSync: (tasks: Task[]) => void;
   dayName: (day: number) => string;
   added: string[];
   tasks: Task[];
@@ -58,7 +59,7 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario: attiva i promemoria e permette di modificarli. */
-export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, templates, onTemplate, removedOf, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, templates, onTemplate, removedOf, onSync, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -124,8 +125,6 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   // Ogni evento attiva da solo i suoi promemoria, tranne quelli eliminati a mano.
   useEffect(() => {
-    // Si riattiva anche un evento che ora risulta online ma ha ancora l'avviso "Uscire".
-    const stale = (v: TodayEvent) => !v.reminders.some((r) => r.key === "leave") && tasks.some((t) => t.group === v.group && t.key === "leave" && !t.edited);
     const moved = (v: TodayEvent) => {
       const anchors = anchorsOf(v.event, v.day, v.plan);
       return tasks.some((t) => {
@@ -134,8 +133,18 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
         return t.day !== at.day || t.time !== at.time;
       });
     };
-    const due = shown.filter((v) => !hidden.includes(v.group) && (!added.includes(v.group) || stale(v) || moved(v)));
-    if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders, anchors: anchorsOf(v.event, v.day, v.plan) })));
+    const due = shown.filter((v) => !hidden.includes(v.group) && (!added.includes(v.group) || moved(v)));
+    if (due.length) {
+      onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders, anchors: anchorsOf(v.event, v.day, v.plan) })));
+      return;
+    }
+    // Se nel calendario è cambiato l'orario, le notifiche lo seguono.
+    let next = tasks;
+    for (const v of shown) {
+      if (hidden.includes(v.group)) continue;
+      next = syncAlerts(next, { group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders }, removedOf(v.group)) ?? next;
+    }
+    if (next !== tasks) onSync(next);
   });
 
   const suggest = async (key: string, plan: Plan, event: ShownEvent, day: number) => {

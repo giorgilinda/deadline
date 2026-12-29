@@ -40,6 +40,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 | Notifications on desktop only | The phone was using the site in a browser tab; installing the PWA fixed it |
 | The same event shown several times | Copies across calendars and recurring series are now merged |
 | Some calendars missing | Only calendars ticked in Google were read; the app now lists all of them |
+| Departure notifications kept the old time after an event was rescheduled | Reminders were written once, when first switched on; time-based alerts are now realigned on every calendar refresh, leaving hand-edited ones alone |
 
 ## What I learned
 

@@ -36,3 +36,26 @@ export function confirmGroups(tasks: Task[], dues: Due[], list: Confirmation[]) 
   }
   return { tasks, dues };
 }
+
+const isAlert = (key?: string) => key === "leave" || key === "soon";
+
+/**
+ * Riallinea gli avvisi "Uscire per…" e "Alle…" all'orario che l'evento ha adesso, senza
+ * toccare il resto. Restituisce `null` se sono già giusti. Quelli modificati a mano restano.
+ */
+export function syncAlerts(tasks: Task[], { group, area, reminders }: Confirmation, removed: string[] = []): Task[] | null {
+  const own = tasks.filter((t) => t.group === group && isAlert(t.key));
+  const current = own.filter((t) => !t.edited);
+  const wanted = reminders.filter((r) => isAlert(r.key) && !removed.includes(r.key) && !own.some((t) => t.edited && t.key === r.key));
+  const same =
+    current.length === wanted.length &&
+    wanted.every((r) =>
+      // Un avviso di ieri non diventa di oggi.
+      current.some((t) => t.key === r.key && (t.day === r.day || (t.day < 0 && r.day === 0)) && t.time === r.time && t.url === r.url),
+    );
+  if (same) return null;
+  return [
+    ...tasks.filter((t) => !current.includes(t)),
+    ...wanted.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: false })),
+  ];
+}

@@ -108,6 +108,7 @@ export default function Prototype() {
             onPlan={(id, plan) => setPlans({ ...plans, [id]: plan })}
             templates={templates}
             onTemplate={(name, plan) => setTemplates({ ...templates, [name]: plan })}
+            onSync={setTasks}
             removedOf={(group) => dues.find((d) => d.group === group)?.removed ?? []}
             dayName={dayName}
             added={dues.map((d) => d.group)}
