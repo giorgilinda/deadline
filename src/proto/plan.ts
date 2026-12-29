@@ -32,9 +32,12 @@ export interface Plan {
 
 const REMOTE = /\b(online|on-line|videochiamata|video ?call|call|chiamata|telefonata|webinar|zoom|teams)\b|meet\.google|google meet/i;
 
+/** Un link come luogo è un evento a distanza, tranne i link a una mappa. */
+const WEB_LINK = /^\s*https?:\/\/(?!\S*(?:maps\.|\/maps|goo\.gl))/i;
+
 /** Si capisce dal titolo, dal luogo o dal link di videochiamata. */
 export const looksOnline = (event: CalendarEvent) =>
-  REMOTE.test(`${event.title} ${event.place ?? ""}`) || (!event.place && (Boolean(event.video) || /zoom\.us|teams\.microsoft|meet\.google/i.test(event.description ?? "")));
+  REMOTE.test(`${event.title} ${event.place ?? ""}`) || WEB_LINK.test(event.place ?? "") || (!event.place && (Boolean(event.video) || /zoom\.us|teams\.microsoft|meet\.google/i.test(event.description ?? "")));
 
 /** Copia un modello su un evento, tenendo il suo luogo e il suo essere online. */
 export const applyTemplate = (plan: Plan, template: Plan): Plan => ({

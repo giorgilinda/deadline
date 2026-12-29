@@ -19,7 +19,7 @@ export default function Calendars({ areas, value, on, onChange, onToggle }: Prop
       <p className="muted">
         {calendars.length
           ? "Spunta i calendari da leggere. L'area vale per i loro eventi nuovi; un modello con lo stesso nome ha la precedenza."
-          : "Per vedere qui i calendari, apri “Eventi” e premi “Aggiorna dal calendario”."}
+          : "Per vedere qui i calendari, apri “Oggi” e premi “Aggiorna dal calendario”."}
       </p>
       {calendars.map((c) => {
         const read = on[c.id] ?? c.on ?? true;

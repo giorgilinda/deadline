@@ -1,14 +1,24 @@
 import React, { useState } from "react";
 import type { ShownEvent } from "@/lib/calendar";
 import { areaInfo, type Areas, type Task } from "./data";
-import type { Plan } from "./plan";
+import EditForm from "./EditForm";
+import type { Plan, Reminder } from "./plan";
 import { leaveAt, mapsUrl } from "./travel";
 
 export interface TodayEvent {
   event: ShownEvent;
   day: number;
+  key: string;
   plan: Plan;
   group: string;
+  reminders: Reminder[];
+}
+
+export interface TaskActions {
+  onToggle: (id: string) => void;
+  onTomorrow: (id: string) => void;
+  onEdit: (id: string, next: { text: string; day: number; time?: string }) => void;
+  onDelete: (task: Task) => void;
 }
 
 interface Props {
@@ -16,8 +26,9 @@ interface Props {
   tasks: Task[];
   areas: Areas;
   dayName: (day: number) => string;
-  onToggle: (id: string) => void;
-  onTomorrow: (id: string) => void;
+  actions: TaskActions;
+  /** Tutte le modifiche di un evento: cosa portare, percorso, promemoria, modelli, AI. */
+  renderEditor?: (item: TodayEvent) => React.ReactNode;
 }
 
 const PACKED = "deadline-packed";
@@ -32,10 +43,15 @@ const readPacked = (): string[] => {
 /** "Esci alle …" e "Alle …" sono avvisi, non cose da spuntare. */
 const isStep = (t: Task) => t.key !== "leave" && t.key !== "soon";
 
-/** La schermata principale: il prossimo impegno, cosa preparare oggi e le tappe di ogni evento. */
-export default function Today({ items, tasks, areas, dayName, onToggle, onTomorrow }: Props) {
+const inDays = (day: number) => (day === 0 ? "Oggi" : day === 1 ? "Domani" : `Fra ${day} giorni`);
+
+/** La schermata principale: cosa fare oggi, il prossimo impegno e le tappe di ogni evento. */
+export default function Today({ items, tasks, areas, dayName, actions, renderEditor }: Props) {
   // ponytail: le cose già messe in borsa restano su questo dispositivo; da sincronizzare se serve.
   const [packed, setPacked] = useState<string[]>(readPacked);
+  const [editingTask, setEditingTask] = useState("");
+  const [editingEvent, setEditingEvent] = useState("");
+  const [all, setAll] = useState(false);
   const pack = (id: string) => {
     const next = packed.includes(id) ? packed.filter((p) => p !== id) : [...packed, id];
     setPacked(next);
@@ -48,16 +64,37 @@ export default function Today({ items, tasks, areas, dayName, onToggle, onTomorr
   const due = (t: Task) => t.day === 0 || (t.day < 0 && !t.done);
   const todo = tasks.filter((t) => due(t) && isStep(t));
   const later = upcoming.filter((i) => i !== next);
+  // Ciò che non appartiene a un evento in elenco: le cose aggiunte a mano.
+  const groups = new Set(items.map((i) => i.group));
+  const other = tasks.filter((t) => t.day > 0 && isStep(t) && !groups.has(t.group)).sort((a, b) => a.day - b.day);
 
-  const step = (t: Task, note: string, extra?: React.ReactNode) => (
-    <li key={t.id} className={due(t) ? "step is-today" : "step"}>
-      <label>
-        <input type="checkbox" checked={t.done} onChange={() => onToggle(t.id)} />
-        <span className={t.done ? "done" : undefined}>{t.text}<small>{note}</small></span>
-      </label>
-      {extra}
-    </li>
-  );
+  const step = (t: Task, note: string, extra?: React.ReactNode) =>
+    editingTask === t.id ? (
+      <li key={t.id}>
+        <EditForm
+          text={t.text}
+          day={t.day}
+          time={t.time}
+          onCancel={() => setEditingTask("")}
+          onSave={(value) => {
+            actions.onEdit(t.id, value);
+            setEditingTask("");
+          }}
+        />
+      </li>
+    ) : (
+      <li key={t.id} className={due(t) ? "step is-today" : "step"}>
+        <label>
+          <input type="checkbox" checked={t.done} onChange={() => actions.onToggle(t.id)} />
+          <span className={t.done ? "done" : undefined}>{t.text}<small>{note}</small></span>
+        </label>
+        <span className="tools">
+          {extra}
+          <button aria-label={`Modifica ${t.text}`} onClick={() => setEditingTask(t.id)}>✎</button>
+          <button aria-label={`Elimina ${t.text}`} onClick={() => actions.onDelete(t)}>✕</button>
+        </span>
+      </li>
+    );
 
   const bag = (i: TodayEvent) => i.plan.bring.length > 0 && (
     <div className="bag" aria-label="Da portare">
@@ -90,54 +127,84 @@ export default function Today({ items, tasks, areas, dayName, onToggle, onTomorr
     );
   };
 
+  const edit = (i: TodayEvent) => renderEditor && (
+    <>
+      <button aria-expanded={editingEvent === i.group} onClick={() => setEditingEvent(editingEvent === i.group ? "" : i.group)}>
+        {editingEvent === i.group ? "Chiudi le modifiche" : "✎ Modifica evento"}
+      </button>
+      {editingEvent === i.group && <div className="editor">{renderEditor(i)}</div>}
+    </>
+  );
+
   const card = (i: TodayEvent) => (
     <details key={i.event.id} className="event" style={{ "--area": areaInfo(areas, i.plan.area).color } as React.CSSProperties}>
       <summary>
         {i.event.title}
-        <small>{dayName(i.day)}{i.event.time ? ` · ${i.event.time}` : ""}</small>
+        <small>{inDays(i.day)} · {dayName(i.day)}{i.event.time ? ` · ${i.event.time}` : ""}</small>
       </summary>
       {stages(i)}
       {bag(i)}
       {route(i)}
+      {edit(i)}
     </details>
   );
 
   const leave = next && leaving(next);
+  const hero = next && (
+    <section className="next" aria-label="Prossimo impegno">
+      <small>Prossimo impegno</small>
+      <h2>{next.event.title}</h2>
+      {next.day === 0 ? (
+        <>
+          {leave ? <p className="big">Esci alle {leave.time}</p> : next.event.time && <p className="big">Alle {next.event.time}</p>}
+          {leave && <p>appuntamento alle {next.event.time}</p>}
+        </>
+      ) : (
+        // Non è oggi: il giorno va detto prima e più grande dell'ora.
+        <>
+          <p className="big">{inDays(next.day)}</p>
+          <p>
+            {next.day > 1 ? `${dayName(next.day)} · ` : ""}{next.event.time ? `alle ${next.event.time}` : "tutto il giorno"}
+            {leave ? ` · uscire alle ${leave.time}` : ""}
+          </p>
+        </>
+      )}
+      {route(next)}
+      {bag(next)}
+      <details>
+        <summary>Tappe e modifiche</summary>
+        {stages(next)}
+        {edit(next)}
+      </details>
+    </section>
+  );
+
   return (
     <>
-      {next && (
-        <section className="next" aria-label="Prossimo impegno">
-          <small>Prossimo impegno · {dayName(next.day)}</small>
-          <h2>{next.event.title}</h2>
-          {leave ? (
-            <>
-              <p className="big">Esci alle {leave.time}</p>
-              <p>appuntamento alle {next.event.time}</p>
-            </>
-          ) : (
-            next.event.time && <p className="big">Alle {next.event.time}</p>
-          )}
-          {route(next)}
-          {bag(next)}
-          <details>
-            <summary>Tappe</summary>
-            {stages(next)}
-          </details>
-        </section>
-      )}
+      {next?.day === 0 && hero}
 
-      <h3>Oggi da fare</h3>
+      <h3>Da fare oggi</h3>
       {todo.length === 0 && <p className="muted">Niente da preparare oggi.</p>}
       <ul>
         {todo.map((t) => step(t, `${t.day < 0 ? "In ritardo · " : ""}${t.time ? `${t.time} · ` : ""}${t.group}`, !t.done && (
-          <button onClick={() => onTomorrow(t.id)}>Domani</button>
+          <button onClick={() => actions.onTomorrow(t.id)}>Domani</button>
         )))}
       </ul>
+
+      {next && next.day > 0 && hero}
 
       {later.length > 0 && (
         <>
           <h3>In arrivo <small>tocca un evento per le tappe</small></h3>
-          {later.slice(0, 8).map(card)}
+          {(all ? later : later.slice(0, 8)).map(card)}
+          {!all && later.length > 8 && <button onClick={() => setAll(true)}>Mostra tutti ({later.length})</button>}
+        </>
+      )}
+
+      {other.length > 0 && (
+        <>
+          <h3>Aggiunte da te</h3>
+          <ul>{other.map((t) => step(t, `${dayName(t.day)}${t.time ? ` · ${t.time}` : ""}`))}</ul>
         </>
       )}
     </>

@@ -38,7 +38,7 @@ body { background: var(--color-background); }
 .proto input[type="checkbox"] { accent-color: var(--accent); }
 
 /* Navigazione: barra in basso sul telefono, a lato sugli schermi larghi. */
-.tabs { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--color-surface); border-top: 1px solid var(--color-border); padding: 4px 4px calc(4px + var(--mobile-safe-area-bottom)); }
+.tabs { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(2, 1fr); background: var(--color-surface); border-top: 1px solid var(--color-border); padding: 4px 4px calc(4px + var(--mobile-safe-area-bottom)); }
 .page .proto .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0; min-width: 0; border: 0; background: none; font-size: 11px; line-height: 1.2; color: var(--color-text-secondary); }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .page .proto .tabs button[aria-current] { background: var(--accent-soft); color: var(--accent); }
@@ -165,3 +165,6 @@ body { background: var(--color-background); }
 .step label { display: flex; gap: 10px; align-items: flex-start; flex: 1; min-width: 0; }
 .step input { width: 22px; height: 22px; flex: none; }
 .proto ul.stages { margin: var(--space-xs) 0; }
+
+.editor { text-align: left; display: flex; flex-direction: column; gap: var(--space-xs); }
+.step .tools { display: flex; gap: 4px; flex: none; }

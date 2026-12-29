@@ -5,7 +5,7 @@ import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
 import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
-import Today from "./Today";
+import Today, { type TaskActions, type TodayEvent } from "./Today";
 import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
@@ -19,12 +19,11 @@ interface Props {
   dayName: (day: number) => string;
   added: string[];
   tasks: Task[];
-  onToggle: (id: string) => void;
+  actions: TaskActions;
+  /** Toglie tutti i promemoria di un evento. */
+  onDismiss: (group: string) => void;
   onConfirm: (list: Confirmation[]) => void;
   areas: Areas;
-  /** "Oggi" mostra il riepilogo, altrimenti l'elenco completo degli eventi. */
-  screen: "oggi" | "eventi";
-  onTomorrow: (id: string) => void;
 }
 
 const MODES: Record<Mode, string> = { walking: "A piedi", driving: "In auto", transit: "Con i mezzi", bicycling: "In bici" };
@@ -54,8 +53,8 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
   return body;
 }
 
-/** Gli appuntamenti veri dal calendario, con i promemoria da attivare. */
-export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, onToggle, onConfirm, areas, screen, onTomorrow }: Props) {
+/** Gli appuntamenti veri dal calendario: attiva i promemoria e permette di modificarli. */
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -120,7 +119,9 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   // Ogni evento attiva da solo i suoi promemoria, tranne quelli eliminati a mano.
   useEffect(() => {
-    const due = shown.filter((v) => !added.includes(v.group) && !hidden.includes(v.group));
+    // Si riattiva anche un evento che ora risulta online ma ha ancora l'avviso "Uscire".
+    const stale = (v: TodayEvent) => !v.reminders.some((r) => r.key === "leave") && tasks.some((t) => t.group === v.group && t.key === "leave" && !t.edited);
+    const due = shown.filter((v) => !hidden.includes(v.group) && (!added.includes(v.group) || stale(v)));
     if (due.length) onConfirm(due.map((v) => ({ group: v.group, area: v.plan.area, day: v.day, reminders: v.reminders })));
   });
 
@@ -137,23 +138,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
     setAsking("");
   };
 
-  if (screen === "oggi") {
-    return (
-      <>
-        {(!events || message.startsWith("Non riesco")) && <button onClick={refresh}>Collega Google Calendar</button>}
-        {message.startsWith("Non riesco") && <p className="muted" role="alert">{message}</p>}
-        <Today items={shown} tasks={tasks} areas={areas} dayName={dayName} onToggle={onToggle} onTomorrow={onTomorrow} />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <h2>Dal tuo calendario</h2>
-      <button onClick={refresh}>{events ? "Aggiorna dal calendario" : "Collega Google Calendar"}</button>
-      <p className="muted" role="status">{message}</p>
-      {events && events.length === 0 && <p className="muted">Nessun evento nei prossimi 60 giorni.</p>}
-      {shown.map(({ event, day, key, plan, group, reminders }) => {
+  const editor = ({ event, day, key, plan, group, reminders }: TodayEvent) => {
         const set = (patch: Partial<Plan>) => {
           const next = { ...plan, ...patch };
           onPlan(key, next);
@@ -174,12 +159,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
         };
 
         return (
-          <details key={event.id} className="event" style={{ "--area": areaInfo(areas, plan.area).color } as React.CSSProperties}>
-            <summary>
-              {event.title}
-              <small>{dayName(day)}{event.time ? ` · ${event.time}` : ""}{event.place ? ` · ${event.place}` : ""}{event.more ? ` · si ripete (altre ${event.more} date)` : ""}{added.includes(group) ? " · promemoria attivi ✓" : ""}</small>
-            </summary>
-
+          <>
             <button disabled={asking === event.id} onClick={() => void suggest(key, plan, event, day)}>
               {asking === event.id ? "Ci penso…" : "Suggerisci con l'AI"}
             </button>
@@ -308,7 +288,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                       <small>{dayName(r.day)} · ore {r.time ?? "19:00"}</small>
                       {task ? (
                         <label className="check">
-                          <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id)} />
+                          <input type="checkbox" checked={task.done} onChange={() => actions.onToggle(task.id)} />
                           {text}
                         </label>
                       ) : text}
@@ -335,9 +315,20 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                 <button onClick={() => set({ auto: false })}>Non ripetere</button>
               </p>
             )}
-          </details>
+            {added.includes(group) && (
+              <button onClick={() => onDismiss(group)}>Non mi servono promemoria per questo evento</button>
+            )}
+          </>
         );
-      })}
+  };
+
+  return (
+    <>
+      {(!events || message.startsWith("Non riesco")) && <button onClick={refresh}>Collega Google Calendar</button>}
+      {message.startsWith("Non riesco") && <p className="muted" role="alert">{message}</p>}
+      <Today items={shown} tasks={tasks} areas={areas} dayName={dayName} actions={actions} renderEditor={editor} />
+      {events && <button onClick={refresh}>Aggiorna dal calendario</button>}
+      <p className="muted" role="status">{message.startsWith("Non riesco") ? "" : message}</p>
     </>
   );
 }

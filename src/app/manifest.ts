@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f4f5f7",
     theme_color: "#23252c",
     // Su Android: tenere premuta l'icona per aprire una schermata, o trascinarla sulla home.
-    shortcuts: ["Oggi", "Eventi", "Scadenze"].map((name) => ({
+    shortcuts: ["Oggi", "Opzioni"].map((name) => ({
       name,
       url: `/?scheda=${name}`,
       icons: [{ src: "/icons/192", sizes: "192x192", type: "image/png" }],
