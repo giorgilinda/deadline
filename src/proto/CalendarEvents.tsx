@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
-import { areaInfo, knownArea, READY_LISTS, type Area, type Areas, type Task } from "./data";
+import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
 import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
@@ -165,23 +165,12 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
               <select
                 value=""
                 onChange={(e) => {
-                  const [kind, name] = [e.target.value.slice(0, 1), e.target.value.slice(2)];
-                  if (kind === "m" && plans[name]) set(applyTemplate(plan, plans[name]));
-                  const list = kind === "l" ? READY_LISTS.find((l) => l.name === name) : undefined;
-                  if (list) {
-                    set({ area: knownArea(areas, list.area), todos: list.steps.map((st) => ({ ...st })), bring: [], changes: undefined });
-                  }
+                  const saved = plans[e.target.value];
+                  if (saved) set(applyTemplate(plan, saved));
                 }}
               >
                 <option value="">Scegli…</option>
-                {templates.some(([k]) => k !== key) && (
-                  <optgroup label="I tuoi modelli">
-                    {templates.filter(([k]) => k !== key).map(([k]) => <option key={k} value={`m:${k}`}>{label(k)}</option>)}
-                  </optgroup>
-                )}
-                <optgroup label="Liste pronte">
-                  {READY_LISTS.map((l) => <option key={l.name} value={`l:${l.name}`}>{l.name}</option>)}
-                </optgroup>
+                {templates.filter(([k]) => k !== key).map(([k]) => <option key={k} value={k}>{label(k)}</option>)}
               </select>
             </label>
 

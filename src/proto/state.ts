@@ -9,6 +9,8 @@ export interface AppState {
   areas?: Areas;
   /** Scelte per gli eventi del calendario, per id. */
   plans?: Record<string, Plan>;
+  /** Vero quando le liste pronte sono già tra i modelli salvati. */
+  readyLists?: boolean;
 }
 
 export const sampleState = (today: string): AppState => ({ savedOn: today, tasks: TASKS, dues: DUES });

@@ -1,5 +1,5 @@
 import { tidy, toEvents } from "../src/lib/calendar";
-import { applyTemplate, planReminders, suggestPlan } from "../src/proto/plan";
+import { applyTemplate, planReminders, suggestPlan, withReadyLists } from "../src/proto/plan";
 
 describe("eventi dal calendario", () => {
   it("legge eventi con orario e di tutto il giorno, e salta quelli annullati", () => {
@@ -49,6 +49,16 @@ describe("promemoria modificati ed eventi online", () => {
     const reminders = planReminders(call, 10, plan);
     expect(reminders.find((r) => r.key === "todo:Studiare l'azienda")).toMatchObject({ text: "Leggere il sito", day: 5, time: "18:00" });
     expect(reminders.map((r) => r.key)).not.toContain("soon");
+  });
+});
+
+describe("liste pronte", () => {
+  it("diventano modelli senza sostituire i tuoi", () => {
+    const mine = { area: "progetti", bring: [], todos: [], place: "", mode: "driving" as const, minutes: 5, margin: 0, template: true };
+    const plans = withReadyLists({ colloquio: mine });
+    expect(plans.colloquio).toBe(mine);
+    expect(plans["festa a scuola"].todos).toHaveLength(2);
+    expect(Object.keys(plans)).toHaveLength(4);
   });
 });
 

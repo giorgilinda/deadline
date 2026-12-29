@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "@/lib/calendar";
-import type { Area } from "./data";
+import { READY_LISTS, type Area } from "./data";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 export interface Reminder {
@@ -94,4 +94,13 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
       time: change.time ?? r.time,
     }];
   });
+}
+
+/** Le liste già pronte come modelli, senza toccare quelli che hai già con lo stesso nome. */
+export function withReadyLists(plans: Record<string, Plan>): Record<string, Plan> {
+  const ready = READY_LISTS.map((list): [string, Plan] => [
+    list.name.toLowerCase(),
+    { area: list.area, bring: [], todos: list.steps, place: "", mode: "driving", minutes: 20, margin: 10, template: true },
+  ]);
+  return { ...Object.fromEntries(ready), ...plans };
 }

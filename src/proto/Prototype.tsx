@@ -5,19 +5,19 @@ import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { signIn } from "@/lib/supabase";
 import Areas from "./Areas";
-import { areaInfo, DEFAULT_AREAS, knownArea, READY_LISTS, type Area, type Due, type Task } from "./data";
+import { areaInfo, DEFAULT_AREAS, knownArea, type Area, type Due, type Task } from "./data";
 import EditForm from "./EditForm";
 import Settings from "./Settings";
 import Templates from "./Templates";
 import { useSyncedState } from "./useSyncedState";
-import type { Reminder } from "./plan";
+import { withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
 import CalendarEvents, { type Confirmation } from "./CalendarEvents";
 import Schedule from "./Schedule";
 import Timeline from "./Timeline";
 import "./proto.css";
 
-const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Opzioni"] as const;
+const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Opzioni"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
@@ -32,7 +32,6 @@ const ICONS: Record<Tab, string> = {
   Settimana: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   Scadenze: "M6 21V4M6 5h12l-3 4 3 4H6",
   Eventi: "M12 21s7-6.2 7-12A7 7 0 0 0 5 9c0 5.800 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
-  "Liste pronte": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   Opzioni: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
 
@@ -57,11 +56,12 @@ export default function Prototype() {
   const { state, update, ready, account, status } = useSyncedState();
   const { tasks, dues } = state;
   const areas = state.areas ?? DEFAULT_AREAS;
+  // Una volta salvati, i modelli eliminati non tornano.
+  const plans = state.readyLists ? state.plans ?? {} : withReadyLists(state.plans ?? {});
+  const setPlans = (next: Record<string, Plan>) => update({ plans: next, readyLists: true });
   const color = (area: Area) => ({ "--area": areaInfo(areas, area).color }) as React.CSSProperties;
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
-  const [eventDay, setEventDay] = useState(7);
-  const [notice, setNotice] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState("");
 
@@ -88,24 +88,6 @@ export default function Prototype() {
       {extra}
     </li>
   );
-
-  const apply = (index: number) => {
-    const list = READY_LISTS[index];
-    const group = `${list.name} (${dayName(eventDay)})`;
-    const area = knownArea(areas, list.area);
-    if (dues.some((d) => d.group === group)) return setNotice(`“${group}” c'è già.`);
-    update({
-      dues: [...dues, { group, area, day: eventDay }],
-      tasks: [
-        ...tasks,
-        ...list.steps.map((s, i) => ({
-          id: `${group}-${i}`, area, group, text: s.text,
-          day: Math.max(0, eventDay - s.before), done: false,
-        })),
-      ],
-    });
-    setNotice(`Aggiunta “${group}”: ${list.steps.length} passi.`);
-  };
 
   const confirmEvents = (list: Confirmation[]) => {
     // Riattivare sostituisce i promemoria del gruppo, mantenendo quelli già fatti.
@@ -151,8 +133,8 @@ export default function Prototype() {
       <div hidden={tab !== "Eventi"} className="proto">
         {account ? (
           <CalendarEvents
-            plans={state.plans ?? {}}
-            onPlan={(id, plan) => update({ plans: { ...state.plans, [id]: plan } })}
+            plans={plans}
+            onPlan={(id, plan) => setPlans({ ...plans, [id]: plan })}
             dayName={dayName}
             added={dues.map((d) => d.group)}
             tasks={tasks}
@@ -308,31 +290,9 @@ export default function Prototype() {
         </>
       )}
 
-      {tab === "Liste pronte" && (
-        <>
-          <h2>Liste pronte</h2>
-          <label className="field">
-            L&apos;evento è
-            <select value={eventDay} onChange={(e) => setEventDay(Number(e.target.value))}>
-              {[2, 3, 7, 14, 30, 60].map((d) => <option key={d} value={d}>fra {d} giorni ({dayName(d)})</option>)}
-            </select>
-          </label>
-          <p role="status">{notice}</p>
-          {READY_LISTS.map((list, i) => (
-            <section key={list.name} className="due" style={color(list.area)}>
-              <h3>{list.name}</h3>
-              <ul className="plain">
-                {list.steps.map((s) => <li key={s.text}>{s.text} <small>{s.before} {s.before === 1 ? "giorno" : "giorni"} prima</small></li>)}
-              </ul>
-              <button onClick={() => apply(i)}>Usa questa lista</button>
-            </section>
-          ))}
-        </>
-      )}
-
       <div hidden={tab !== "Opzioni"} className="proto">
         <Settings account={account} status={status} />
-        <Templates plans={state.plans ?? {}} areas={areas} onChange={(plans) => update({ plans })} />
+        <Templates plans={plans} areas={areas} onChange={setPlans} />
         <Areas
           areas={areas}
           onChange={(id, info) => update({ areas: { ...areas, [id]: info } })}
@@ -345,7 +305,8 @@ export default function Prototype() {
               areas: rest,
               tasks: tasks.map(moved),
               dues: dues.map(moved),
-              plans: Object.fromEntries(Object.entries(state.plans ?? {}).map(([key, plan]) => [key, moved(plan)])),
+              plans: Object.fromEntries(Object.entries(plans).map(([key, plan]) => [key, moved(plan)])),
+              readyLists: true,
             });
             setFilter(null);
           }}
