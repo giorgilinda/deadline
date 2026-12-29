@@ -27,6 +27,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 | 13 | Calendars and deadlines | Choose calendars and default areas; compact timeline; edit and delete deadlines | Daily use with real calendars |
 | 14 | "Today" first | Main screen shows the next appointment (leave time, route, things to bring), today’s preparation and the steps of each event; reminders switch on automatically; a single "Add" form | Reminders still had to be activated by hand, only "Today" was useful, and "task vs deadline" was unclear |
 | 15 | One screen | Events are edited inside "Today"; Events, Week and Deadlines tabs removed; link locations treated as online; the next appointment states how many days away it is | On real data I could not fix a wrong route or gift from the new screen, the AI button was gone, and an event days away looked like today’s |
+| 16 | Templates on request | A template is created only with "create from this event" and keeps everything shown on it; using a template no longer creates another one | Templates piled up on their own, and did not contain all the changes made to an event |
 
 ## Problems solved along the way
 
@@ -43,6 +44,7 @@ I acted as product owner and tester; Claude Code wrote the code. Each iteration 
 - A prototype with sample data exposed a wrong direction before any backend work.
 - Testing on the real phone found problems that automated tests could not.
 - A new main screen is only finished when it can also edit; showing was not enough.
+- Saving something the user did not ask to save creates clutter, however helpful it was meant to be.
 - Features that overlap confuse users; merging them was better than explaining them.
 - A prototype must keep the core idea: the first variants of the new main screen looked like a to-do list, and only the event-centred ones answered the question.
 

@@ -21,7 +21,7 @@ export default function Templates({ plans, areas, onChange }: Props) {
   return (
     <section className="settings">
       <h3>Modelli</h3>
-      <p className="muted">Un modello vale per gli eventi con lo stesso nome, e lo puoi scegliere per qualsiasi altro evento.</p>
+      <p className="muted">I modelli nascono solo quando li crei tu. Li scegli dentro un evento; con la spunta si attivano da soli sugli eventi con lo stesso nome.</p>
       {list.map(([key, plan]) => (
         <details key={key} className="template">
           <summary>{label(key)}</summary>

@@ -20,9 +20,9 @@ export interface Plan {
   mode: Mode;
   minutes: number;
   margin: number;
-  /** Modello: si attiva da solo sugli eventi con lo stesso nome. */
+  /** Solo nei modelli: si attiva da solo sugli eventi con lo stesso nome. */
   auto?: boolean;
-  /** Salvato come modello: si può scegliere anche per altri eventi. */
+  /** Dati di prima che i modelli avessero un elenco a parte. */
   template?: boolean;
   /** Evento a distanza: niente percorso. */
   online?: boolean;
@@ -49,6 +49,7 @@ export const applyTemplate = (plan: Plan, template: Plan): Plan => ({
   minutes: template.minutes,
   margin: template.margin,
   changes: template.changes && { ...template.changes },
+  online: Boolean(template.online || plan.online),
   place: plan.place || template.place,
 });
 
@@ -97,6 +98,43 @@ export function planReminders(event: CalendarEvent, day: number, plan: Plan): Re
       time: change.time ?? r.time,
     }];
   });
+}
+
+/** I modelli salvati quando stavano insieme alle scelte dei singoli eventi. */
+export const oldTemplates = (plans: Record<string, Plan>): Record<string, Plan> =>
+  Object.fromEntries(Object.entries(plans).filter(([, p]) => p.template || p.auto));
+
+/**
+ * Un modello con tutto ciò che si vede sull'evento, comprese le modifiche e le
+ * eliminazioni fatte direttamente sui promemoria.
+ */
+export function templateFrom(
+  plan: Plan,
+  day: number,
+  reminders: Reminder[],
+  tasks: { key?: string; text: string; day: number; time?: string; edited?: boolean }[],
+  removed: string[],
+): Plan {
+  const changes: NonNullable<Plan["changes"]> = { ...plan.changes };
+  for (const key of removed) changes[key] = { ...changes[key], off: true };
+  for (const task of tasks) {
+    if (!task.key || !task.edited) continue;
+    const shown = reminders.find((r) => r.key === task.key);
+    changes[task.key] = {
+      ...changes[task.key],
+      ...(task.text !== shown?.text ? { text: task.text } : {}),
+      ...(task.day !== shown?.day ? { before: day - task.day } : {}),
+      ...(task.time && task.time !== shown?.time ? { time: task.time } : {}),
+    };
+  }
+  return {
+    ...plan,
+    bring: [...plan.bring],
+    todos: plan.todos.map((t) => ({ ...t })),
+    changes,
+    auto: false,
+    template: true,
+  };
 }
 
 /** Le liste già pronte come modelli, senza toccare quelli che hai già con lo stesso nome. */

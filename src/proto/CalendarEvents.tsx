@@ -6,7 +6,7 @@ import { signIn, supabase } from "@/lib/supabase";
 import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
 import Today, { type TaskActions, type TodayEvent } from "./Today";
-import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
+import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 interface Props {
@@ -16,6 +16,10 @@ interface Props {
   hidden: string[];
   plans: Record<string, Plan>;
   onPlan: (id: string, plan: Plan) => void;
+  templates: Record<string, Plan>;
+  onTemplate: (name: string, plan: Plan) => void;
+  /** Promemoria eliminati a mano da un evento. */
+  removedOf: (group: string) => string[];
   dayName: (day: number) => string;
   added: string[];
   tasks: Task[];
@@ -54,7 +58,7 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario: attiva i promemoria e permette di modificarli. */
-export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, templates, onTemplate, removedOf, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
@@ -89,8 +93,7 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   const [editing, setEditing] = useState("");
 
-  // I modelli salvati, con la prima lettera maiuscola.
-  const templates = Object.entries(plans).filter(([, p]) => p.template || p.auto);
+  // I nomi dei modelli si mostrano con la prima lettera maiuscola.
   const label = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
 
   const areaOf = (event: CalendarEvent) => {
@@ -100,13 +103,15 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   const view = (event: ShownEvent) => {
     const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
-    // Il piano è legato al nome: fa da modello per gli eventi che ritornano.
+    // Le scelte sono legate al nome; un modello vale da solo se ha la spunta.
     const key = titleKey(event.title);
     const saved = plans[key];
     const fromCalendar = areaOf(event);
     const base = saved
       ? { ...saved, place: saved.place || event.place || "", online: saved.online ?? looksOnline(event) }
-      : { ...suggestPlan(event), ...(fromCalendar ? { area: fromCalendar } : {}) };
+      : templates[key]?.auto
+        ? applyTemplate(suggestPlan(event), templates[key])
+        : { ...suggestPlan(event), ...(fromCalendar ? { area: fromCalendar } : {}) };
     const plan = { ...base, area: knownArea(areas, base.area) };
     const group = groupOf(event);
     return { event, day, key, plan, group, reminders: planReminders(event, day, plan) };
@@ -163,19 +168,19 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
             <button disabled={asking === event.id} onClick={() => void suggest(key, plan, event, day)}>
               {asking === event.id ? "Ci penso…" : "Suggerisci con l'AI"}
             </button>
-            <p className="muted" role="status">{aiNote[event.id]}</p>
+            <p className="muted" role="status">{aiNote[event.id]?.startsWith("Modello") ? "" : aiNote[event.id]}</p>
 
             <label className="field">
               Usa un modello
               <select
                 value=""
                 onChange={(e) => {
-                  const saved = plans[e.target.value];
+                  const saved = templates[e.target.value];
                   if (saved) set(applyTemplate(plan, saved));
                 }}
               >
                 <option value="">Scegli…</option>
-                {templates.filter(([k]) => k !== key).map(([k]) => <option key={k} value={k}>{label(k)}</option>)}
+                {Object.keys(templates).map((k) => <option key={k} value={k}>{label(k)}</option>)}
               </select>
             </label>
 
@@ -306,15 +311,24 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
                 Ripristina eliminati ({removed.length})
               </button>
             )}
-            <button className="confirm" disabled={reminders.length === 0} onClick={() => { set({ auto: true, template: true }); onConfirm([{ group, area: plan.area, day, reminders }]); }}>
-              {added.includes(group) ? "Aggiorna i promemoria ✓" : "Attiva questi promemoria"}
-            </button>
-            {plan.auto && (
-              <p className="muted">
-                Salvato come modello per “{event.title}”: le prossime volte usa queste scelte.{" "}
-                <button onClick={() => set({ auto: false })}>Non ripetere</button>
-              </p>
+            {!added.includes(group) && (
+              <button className="confirm" disabled={reminders.length === 0} onClick={() => onConfirm([{ group, area: plan.area, day, reminders }])}>
+                Attiva questi promemoria
+              </button>
             )}
+            <button
+              onClick={() => {
+                const name = window.prompt("Nome del modello", event.title)?.trim();
+                if (!name) return;
+                const id = titleKey(name);
+                if (templates[id] && !window.confirm(`Il modello “${label(id)}” esiste già: sostituirlo?`)) return;
+                onTemplate(id, templateFrom(plan, day, reminders, tasks.filter((t) => t.group === group), removedOf(group)));
+                setAiNote((n) => ({ ...n, [event.id]: `Modello “${label(id)}” salvato.` }));
+              }}
+            >
+              Crea modello da questo evento
+            </button>
+            <p className="muted" role="status">{aiNote[event.id]?.startsWith("Modello") ? aiNote[event.id] : ""}</p>
             {added.includes(group) && (
               <button onClick={() => onDismiss(group)}>Non mi servono promemoria per questo evento</button>
             )}

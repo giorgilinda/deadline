@@ -9,7 +9,9 @@ export interface AppState {
   areas?: Areas;
   /** Scelte per gli eventi del calendario, per id. */
   plans?: Record<string, Plan>;
-  /** Vero quando le liste pronte sono già tra i modelli salvati. */
+  /** Modelli, creati solo su richiesta. */
+  templates?: Record<string, Plan>;
+  /** Dati di prima: le liste pronte erano tra le scelte degli eventi. */
   readyLists?: boolean;
   /** Scadenze eliminate: non si riattivano da sole. */
   hidden?: string[];

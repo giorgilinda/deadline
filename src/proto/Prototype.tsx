@@ -11,7 +11,7 @@ import Templates from "./Templates";
 import Calendars from "./Calendars";
 import { confirmGroups, type Confirmation } from "./confirm";
 import { useSyncedState } from "./useSyncedState";
-import { withReadyLists, type Plan, type Reminder } from "./plan";
+import { oldTemplates, withReadyLists, type Plan, type Reminder } from "./plan";
 import AddDialog from "./AddDialog";
 import CalendarEvents from "./CalendarEvents";
 import Today, { type TaskActions } from "./Today";
@@ -52,9 +52,11 @@ export default function Prototype() {
   const { state, update, ready, account, status } = useSyncedState();
   const { tasks, dues } = state;
   const areas = state.areas ?? DEFAULT_AREAS;
-  // Una volta salvati, i modelli eliminati non tornano.
-  const plans = state.readyLists ? state.plans ?? {} : withReadyLists(state.plans ?? {});
-  const setPlans = (next: Record<string, Plan>) => update({ plans: next, readyLists: true });
+  const plans = state.plans ?? {};
+  const setPlans = (next: Record<string, Plan>) => update({ plans: next });
+  // Una volta salvato l'elenco, i modelli eliminati non tornano.
+  const templates = state.templates ?? oldTemplates(state.readyLists ? plans : withReadyLists(plans));
+  const setTemplates = (next: Record<string, Plan>) => update({ templates: next });
   const setTasks = (next: Task[]) => update({ tasks: next });
   const setDues = (next: Due[]) => update({ dues: next });
 
@@ -104,6 +106,9 @@ export default function Prototype() {
             calendarsOn={state.calendarsOn ?? {}}
             hidden={hidden}
             onPlan={(id, plan) => setPlans({ ...plans, [id]: plan })}
+            templates={templates}
+            onTemplate={(name, plan) => setTemplates({ ...templates, [name]: plan })}
+            removedOf={(group) => dues.find((d) => d.group === group)?.removed ?? []}
             dayName={dayName}
             added={dues.map((d) => d.group)}
             tasks={tasks}
@@ -131,7 +136,7 @@ export default function Prototype() {
           onChange={(calendarAreas) => update({ calendarAreas })}
           onToggle={(calendarsOn) => update({ calendarsOn })}
         />
-        <Templates plans={plans} areas={areas} onChange={setPlans} />
+        <Templates plans={templates} areas={areas} onChange={setTemplates} />
         <Areas
           areas={areas}
           onChange={(id, info) => update({ areas: { ...areas, [id]: info } })}
@@ -145,7 +150,7 @@ export default function Prototype() {
               tasks: tasks.map(moved),
               dues: dues.map(moved),
               plans: Object.fromEntries(Object.entries(plans).map(([key, plan]) => [key, moved(plan)])),
-              readyLists: true,
+              templates: Object.fromEntries(Object.entries(templates).map(([key, plan]) => [key, moved(plan)])),
             });
           }}
         />
