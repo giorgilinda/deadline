@@ -59,3 +59,19 @@ export function syncAlerts(tasks: Task[], { group, area, reminders }: Confirmati
     ...wanted.map((r) => ({ ...r, id: `${group}-${r.text}`, area, group, done: false })),
   ];
 }
+
+/**
+ * Toglie i promemoria degli eventi spostati, rinominati o cancellati: quelli da oggi in poi il cui
+ * gruppo non esiste più nel calendario. Restano gli eventi passati e le cose aggiunte a mano.
+ * Restituisce `null` se non c'è niente da togliere.
+ */
+export function dropGone(tasks: Task[], dues: Due[], current: Set<string>, days = 60) {
+  const gone = new Set(
+    dues
+      // `key` c'è solo nei promemoria nati da un evento del calendario.
+      .filter((d) => d.day >= 0 && d.day < days && !current.has(d.group) && tasks.some((t) => t.group === d.group && t.key))
+      .map((d) => d.group),
+  );
+  if (!gone.size) return null;
+  return { tasks: tasks.filter((t) => !gone.has(t.group)), dues: dues.filter((d) => !gone.has(d.group)) };
+}

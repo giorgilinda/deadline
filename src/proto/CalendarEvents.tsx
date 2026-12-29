@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { syncAlerts, type Confirmation } from "./confirm";
+import React, { useCallback, useEffect, useState, useRef } from "react";
+import { dropGone, syncAlerts, type Confirmation } from "./confirm";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
-import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
+import { areaInfo, knownArea, type Area, type Areas, type Task, type Due } from "./data";
 import EditForm from "./EditForm";
 import Today, { type TaskActions, type TodayEvent } from "./Today";
 import { anchorsOf, applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder, templateFrom } from "./plan";
@@ -21,6 +21,8 @@ interface Props {
   /** Promemoria eliminati a mano da un evento. */
   removedOf: (group: string) => string[];
   onSync: (tasks: Task[]) => void;
+  dues: Due[];
+  onPrune: (next: { tasks: Task[]; dues: Due[] }) => void;
   dayName: (day: number) => string;
   added: string[];
   tasks: Task[];
@@ -59,14 +61,21 @@ async function askAI(event: CalendarEvent, daysAway: number, areas: Areas): Prom
 }
 
 /** Gli appuntamenti veri dal calendario: attiva i promemoria e permette di modificarli. */
-export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, templates, onTemplate, removedOf, onSync, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
+export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, plans, onPlan, templates, onTemplate, removedOf, onSync, dues, onPrune, dayName, added, tasks, actions, onDismiss, onConfirm, areas }: Props) {
   const [events, setEvents] = useState<CalendarEvent[] | null>(readCache);
   const [message, setMessage] = useState("");
 
   const chosen = JSON.stringify(calendarsOn);
+  // La copia salvata può essere vecchia: i promemoria cambiano solo dopo una lettura vera.
+  const [readFor, setReadFor] = useState("");
+  // Vero dopo una lettura completa, finché non si sono tolti gli eventi spariti.
+  const prune = useRef(false);
   const load = useCallback(async (token: string) => {
     try {
-      const next = await fetchEvents(token, 60, JSON.parse(chosen) as Record<string, boolean>);
+      let complete = true;
+      const next = await fetchEvents(token, 60, JSON.parse(chosen) as Record<string, boolean>, () => (complete = false));
+      prune.current = complete;
+      setReadFor(chosen);
       setEvents(next);
       localStorage.setItem(EVENTS_CACHE, JSON.stringify(next));
       setMessage("Aggiornato dal calendario.");
@@ -125,6 +134,16 @@ export default function CalendarEvents({ calendarsOn, hidden, calendarAreas, pla
 
   // Ogni evento attiva da solo i suoi promemoria, tranne quelli eliminati a mano.
   useEffect(() => {
+    if (readFor !== chosen) return;
+    if (prune.current) {
+      prune.current = false;
+      // Tutte le date, anche quelle che l'elenco non mostra.
+      const next = dropGone(tasks, dues, new Set(upcoming.map(groupOf)));
+      if (next) {
+        onPrune(next);
+        return;
+      }
+    }
     const moved = (v: TodayEvent) => {
       const anchors = anchorsOf(v.event, v.day, v.plan);
       return tasks.some((t) => {

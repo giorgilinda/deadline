@@ -128,7 +128,13 @@ async function get<T>(token: string, path: string): Promise<T> {
 }
 
 /** Eventi dei prossimi `days` giorni dai calendari scelti (di base quelli spuntati in Google). */
-export async function fetchEvents(token: string, days = 60, chosen: Record<string, boolean> = {}): Promise<CalendarEvent[]> {
+export async function fetchEvents(
+  token: string,
+  days = 60,
+  chosen: Record<string, boolean> = {},
+  /** Chiamata se manca qualcosa: chi legge non può dedurre che un evento non c'è più. */
+  onPartial?: () => void,
+): Promise<CalendarEvent[]> {
   const from = new Date();
   from.setHours(0, 0, 0, 0);
   const query = new URLSearchParams({
@@ -136,7 +142,7 @@ export async function fetchEvents(token: string, days = 60, chosen: Record<strin
     timeMax: new Date(from.getTime() + days * 86_400_000).toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
-    maxResults: "100",
+    maxResults: "2500",
   });
   const { items: calendars = [] } = await get<{ items?: { id: string; summary?: string; summaryOverride?: string; selected?: boolean; primary?: boolean }[] }>(token, "/users/me/calendarList");
   const all = calendars.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id, on: Boolean(c.selected || c.primary) }));
@@ -146,11 +152,13 @@ export async function fetchEvents(token: string, days = 60, chosen: Record<strin
   const lists = await Promise.all(
     wanted.map(async (c) => {
       try {
-        const { items = [] } = await get<{ items?: GoogleEvent[] }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`);
+        const { items = [], nextPageToken } = await get<{ items?: GoogleEvent[]; nextPageToken?: string }>(token, `/calendars/${encodeURIComponent(c.id)}/events?${query}`);
+        if (nextPageToken) onPartial?.();
         return toEvents(items, c.id);
       } catch (error) {
         // Un calendario illeggibile non deve nascondere gli altri.
         failure = error;
+        onPartial?.();
         return null;
       }
     }),
