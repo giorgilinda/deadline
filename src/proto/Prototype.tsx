@@ -4,9 +4,10 @@ import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
 import { AREAS, DUES, JOBS, READY_LISTS, STAGES, TASKS, type Area, type Due, type Task } from "./data";
+import Events, { type Reminder } from "./Events";
 import "./proto.css";
 
-const TABS = ["Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro"] as const;
+const TABS = ["Eventi", "Oggi", "Settimana", "Scadenze", "Liste pronte", "Lavoro"] as const;
 type Tab = (typeof TABS)[number];
 
 const dayName = (day: number): string => {
@@ -20,7 +21,7 @@ const color = (area: Area) => ({ "--area": AREAS[area].color }) as React.CSSProp
 
 export default function Prototype() {
   const isMounted = useIsMounted();
-  const [tab, setTab] = useState<Tab>("Oggi");
+  const [tab, setTab] = useState<Tab>("Eventi");
   const [filter, setFilter] = useState<Area | null>(null);
   const [tasks, setTasks] = useState<Task[]>(TASKS);
   const [dues, setDues] = useState<Due[]>(DUES);
@@ -62,6 +63,17 @@ export default function Prototype() {
     setNotice(`Aggiunta “${group}”: ${list.steps.length} passi.`);
   };
 
+  // Primo venerdì ad almeno 5 giorni da oggi, per avere tempo di prepararsi.
+  const fridayDay = ((5 - new Date().getDay() + 7 - 5) % 7) + 5;
+
+  const confirmEvent = (group: string, area: Area, day: number, reminders: Reminder[]) => {
+    setDues([...dues, { group, area, day }]);
+    setTasks([
+      ...tasks,
+      ...reminders.map((r, i) => ({ id: `${group}-${i}`, area, group, text: r.text, day: r.day, done: false })),
+    ]);
+  };
+
   const today = shown.filter((t) => t.day === 0);
   const tomorrow = shown.filter((t) => t.day === 1);
 
@@ -86,6 +98,10 @@ export default function Prototype() {
           ))}
         </div>
       )}
+
+      <div hidden={tab !== "Eventi"} className="proto">
+        <Events fridayDay={fridayDay} dayName={dayName} added={dues.map((d) => d.group)} onConfirm={confirmEvent} />
+      </div>
 
       {tab === "Oggi" && (
         <>
