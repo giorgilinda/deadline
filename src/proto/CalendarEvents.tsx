@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { EVENTS_CACHE, fetchEvents, forgetToken, readToken, tidy, titleKey, type CalendarEvent, type ShownEvent } from "@/lib/calendar";
 import { toISODate } from "@/lib/deadline";
 import { signIn, supabase } from "@/lib/supabase";
-import { areaInfo, knownArea, type Area, type Areas, type Task } from "./data";
+import { areaInfo, knownArea, READY_LISTS, type Area, type Areas, type Task } from "./data";
 import EditForm from "./EditForm";
-import { looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
+import { applyTemplate, looksOnline, planReminders, suggestPlan, type Plan, type Reminder } from "./plan";
 import { leaveAt, mapsUrl, type Mode } from "./travel";
 
 interface Props {
@@ -87,6 +87,10 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
 
   const [editing, setEditing] = useState("");
 
+  // I modelli salvati, con la prima lettera maiuscola.
+  const templates = Object.entries(plans).filter(([, p]) => p.template || p.auto);
+  const label = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
+
   const view = (event: ShownEvent) => {
     const day = Math.round((Date.parse(event.date) - Date.parse(today)) / 86_400_000);
     // Il piano è legato al nome: fa da modello per gli eventi che ritornano.
@@ -155,6 +159,31 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
               {asking === event.id ? "Ci penso…" : "Suggerisci con l'AI"}
             </button>
             <p className="muted" role="status">{aiNote[event.id]}</p>
+
+            <label className="field">
+              Usa un modello
+              <select
+                value=""
+                onChange={(e) => {
+                  const [kind, name] = [e.target.value.slice(0, 1), e.target.value.slice(2)];
+                  if (kind === "m" && plans[name]) set(applyTemplate(plan, plans[name]));
+                  const list = kind === "l" ? READY_LISTS.find((l) => l.name === name) : undefined;
+                  if (list) {
+                    set({ area: knownArea(areas, list.area), todos: list.steps.map((st) => ({ ...st })), bring: [], changes: undefined });
+                  }
+                }}
+              >
+                <option value="">Scegli…</option>
+                {templates.some(([k]) => k !== key) && (
+                  <optgroup label="I tuoi modelli">
+                    {templates.filter(([k]) => k !== key).map(([k]) => <option key={k} value={`m:${k}`}>{label(k)}</option>)}
+                  </optgroup>
+                )}
+                <optgroup label="Liste pronte">
+                  {READY_LISTS.map((l) => <option key={l.name} value={`l:${l.name}`}>{l.name}</option>)}
+                </optgroup>
+              </select>
+            </label>
 
             <label className="field">
               Area
@@ -283,7 +312,7 @@ export default function CalendarEvents({ plans, onPlan, dayName, added, tasks, o
                 Ripristina eliminati ({removed.length})
               </button>
             )}
-            <button className="confirm" disabled={reminders.length === 0} onClick={() => { set({ auto: true }); onConfirm([{ group, area: plan.area, day, reminders }]); }}>
+            <button className="confirm" disabled={reminders.length === 0} onClick={() => { set({ auto: true, template: true }); onConfirm([{ group, area: plan.area, day, reminders }]); }}>
               {added.includes(group) ? "Aggiorna i promemoria ✓" : "Attiva questi promemoria"}
             </button>
             {plan.auto && (

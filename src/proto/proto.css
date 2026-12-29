@@ -149,3 +149,8 @@ body { background: var(--color-background); }
 .proto .settings .row { flex-basis: 100%; }
 .page .proto .areas input[type="color"] { width: 40px; flex: none; padding: 2px; }
 .proto .areas input:not([type="color"]) { flex: 1; min-width: 0; }
+.proto .settings .template { flex-basis: 100%; border: 1px solid var(--color-border); border-radius: 8px; padding: 4px 10px; }
+.proto .settings .template[open] { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+.proto .template summary { cursor: pointer; min-height: 36px; align-content: center; }
+.proto .template input:not([type="checkbox"]) { min-width: 0; }
+.proto .template .row > input:first-child { flex: 1; }

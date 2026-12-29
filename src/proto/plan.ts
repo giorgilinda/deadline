@@ -22,6 +22,8 @@ export interface Plan {
   margin: number;
   /** Modello: si attiva da solo sugli eventi con lo stesso nome. */
   auto?: boolean;
+  /** Salvato come modello: si può scegliere anche per altri eventi. */
+  template?: boolean;
   /** Evento a distanza: niente percorso. */
   online?: boolean;
   /** Promemoria cambiati o eliminati a mano. */
@@ -33,6 +35,19 @@ const REMOTE = /\b(online|on-line|videochiamata|video ?call|call|chiamata|telefo
 /** Si capisce dal titolo, dal luogo o dal link di videochiamata. */
 export const looksOnline = (event: CalendarEvent) =>
   REMOTE.test(`${event.title} ${event.place ?? ""}`) || (!event.place && (Boolean(event.video) || /zoom\.us|teams\.microsoft|meet\.google/i.test(event.description ?? "")));
+
+/** Copia un modello su un evento, tenendo il suo luogo e il suo essere online. */
+export const applyTemplate = (plan: Plan, template: Plan): Plan => ({
+  ...plan,
+  area: template.area,
+  bring: [...template.bring],
+  todos: template.todos.map((t) => ({ ...t })),
+  mode: template.mode,
+  minutes: template.minutes,
+  margin: template.margin,
+  changes: template.changes && { ...template.changes },
+  place: plan.place || template.place,
+});
 
 /** Proposta iniziale in base al titolo dell'evento. */
 export function suggestPlan(event: CalendarEvent): Plan {

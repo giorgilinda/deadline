@@ -8,6 +8,7 @@ import Areas from "./Areas";
 import { areaInfo, DEFAULT_AREAS, knownArea, READY_LISTS, type Area, type Due, type Task } from "./data";
 import EditForm from "./EditForm";
 import Settings from "./Settings";
+import Templates from "./Templates";
 import { useSyncedState } from "./useSyncedState";
 import type { Reminder } from "./plan";
 import AddDialog from "./AddDialog";
@@ -47,7 +48,11 @@ const title = (text: string) => (
 
 export default function Prototype() {
   const isMounted = useIsMounted();
-  const [tab, setTab] = useState<Tab>("Eventi");
+  const [tab, setTab] = useState<Tab>(() => {
+    // Le scorciatoie dell'icona aprono direttamente una schermata.
+    const wanted = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("scheda");
+    return TABS.find((name) => name === wanted) ?? "Eventi";
+  });
   const [filter, setFilter] = useState<Area | null>(null);
   const { state, update, ready, account, status } = useSyncedState();
   const { tasks, dues } = state;
@@ -327,6 +332,7 @@ export default function Prototype() {
 
       <div hidden={tab !== "Opzioni"} className="proto">
         <Settings account={account} status={status} />
+        <Templates plans={state.plans ?? {}} areas={areas} onChange={(plans) => update({ plans })} />
         <Areas
           areas={areas}
           onChange={(id, info) => update({ areas: { ...areas, [id]: info } })}
