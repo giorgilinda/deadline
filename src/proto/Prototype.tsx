@@ -3,7 +3,10 @@
 import React, { useState } from "react";
 import { addDays, toISODate } from "@/lib/deadline";
 import { useIsMounted } from "@/hooks/useIsMounted";
-import { AREAS, DUES, JOBS, READY_LISTS, STAGES, TASKS, type Area, type Due, type Task } from "./data";
+import { AREAS, READY_LISTS, STAGES, type Area, type Due, type Task } from "./data";
+import Account from "./Account";
+import { useSyncedState } from "./useSyncedState";
+import type { AppState } from "./state";
 import Events, { type Reminder } from "./Events";
 import AddDialog from "./AddDialog";
 import Schedule from "./Schedule";
@@ -45,14 +48,16 @@ export default function Prototype() {
   const isMounted = useIsMounted();
   const [tab, setTab] = useState<Tab>("Eventi");
   const [filter, setFilter] = useState<Area | null>(null);
-  const [tasks, setTasks] = useState<Task[]>(TASKS);
-  const [dues, setDues] = useState<Due[]>(DUES);
-  const [jobs, setJobs] = useState(JOBS);
+  const { state, update, ready, account, status } = useSyncedState();
+  const { tasks, dues, jobs } = state;
+  const setTasks = (next: Task[]) => update({ tasks: next });
+  const setDues = (next: Due[]) => update({ dues: next });
+  const setJobs = (next: AppState["jobs"]) => update({ jobs: next });
   const [eventDay, setEventDay] = useState(7);
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState<string | null>(null);
 
-  if (!isMounted) return <p className="muted">Carico…</p>;
+  if (!isMounted || !ready) return <p className="muted">Carico…</p>;
 
   const shown = tasks.filter((t) => !filter || t.area === filter);
   const toggle = (id: string) => setTasks(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
@@ -64,7 +69,7 @@ export default function Prototype() {
         <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} />
         <span className={t.done ? "done" : undefined}>
           {t.text}
-          <small>{t.time ? `${t.time} · ` : ""}{t.group}</small>
+          <small>{t.day < 0 && !t.done ? "In ritardo · " : ""}{t.time ? `${t.time} · ` : ""}{t.group}</small>
         </span>
       </label>
       {t.url && (
@@ -80,14 +85,16 @@ export default function Prototype() {
     const list = READY_LISTS[index];
     const group = `${list.name} (${dayName(eventDay)})`;
     if (dues.some((d) => d.group === group)) return setNotice(`“${group}” c'è già.`);
-    setDues([...dues, { group, area: list.area, day: eventDay }]);
-    setTasks([
-      ...tasks,
-      ...list.steps.map((s, i) => ({
-        id: `${group}-${i}`, area: list.area, group, text: s.text,
-        day: Math.max(0, eventDay - s.before), done: false,
-      })),
-    ]);
+    update({
+      dues: [...dues, { group, area: list.area, day: eventDay }],
+      tasks: [
+        ...tasks,
+        ...list.steps.map((s, i) => ({
+          id: `${group}-${i}`, area: list.area, group, text: s.text,
+          day: Math.max(0, eventDay - s.before), done: false,
+        })),
+      ],
+    });
     setNotice(`Aggiunta “${group}”: ${list.steps.length} passi.`);
   };
 
@@ -104,12 +111,12 @@ export default function Prototype() {
     ]);
   };
 
-  const today = shown.filter((t) => t.day === 0).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
+  const today = shown.filter((t) => t.day === 0 || (t.day < 0 && !t.done)).sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
   const tomorrow = shown.filter((t) => t.day === 1);
 
   return (
     <div className="proto">
-      <p className="banner">Prototipo con dati di esempio: ricaricando la pagina si azzera tutto.</p>
+      <Account account={account} status={status} />
 
       <nav aria-label="Schermate" className="tabs">
         {TABS.map((name) => (
@@ -194,7 +201,7 @@ export default function Prototype() {
         <>
           {title("Scadenze")}
           <Timeline
-            dues={dues.filter((d) => !filter || d.area === filter)}
+            dues={dues.filter((d) => d.day >= 0 && (!filter || d.area === filter))}
             dayName={dayName}
             onPick={(group) => {
               setOpen(group);
