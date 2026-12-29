@@ -11,7 +11,7 @@ It covers family life, holidays, personal projects and job search. The interface
 - **Google Calendar import** (read-only): pick which calendars to read and give each one a default area. Duplicate events are removed and recurring ones show only the next date.
 - **Reminders per event**: things to bring and things to do, each a chosen number of days before. All of them can be edited or deleted.
 - **Templates**, created only on request: "create template from this event" saves steps, things to bring, area, place or online, and travel settings, including edited or deleted reminders. Choose one inside any event, or let it apply automatically to events with the same name.
-- **Reminder timing**: a specific day and time, the time of the event, or the time to leave. The last two follow the event when its time or travel changes, also inside templates.
+- **Reminder timing**: a specific day and time, the time of the event, or the time to leave. The leave time is offered for every timed event that is not online (travel minutes plus margin). The last two follow the event when its time or travel changes, also inside templates.
 - **Travel**: departure time and a Google Maps directions link; online events skip it.
 - **Today** (the only main screen): what to do today, the next appointment (with leave time and route) and every upcoming event with its steps. Each event can be edited in place: things to bring, steps, travel, template, area and AI suggestion. Reminders are switched on automatically for every event; a web link as location counts as online.
 - **Custom coloured areas**, and a Settings screen for calendars, templates and areas.

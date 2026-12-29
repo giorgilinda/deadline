@@ -74,7 +74,8 @@ export function suggestPlan(event: CalendarEvent): Plan {
 /** I momenti dell'evento a cui si può agganciare un promemoria. */
 export function anchorsOf(event: CalendarEvent, day: number, plan: Plan): Anchors {
   const anchors: Anchors = { event: { day: Math.max(0, day), time: event.time } };
-  if (event.time && plan.place.trim() && !plan.online) {
+  // Vale anche senza un luogo: contano i minuti di strada e il margine.
+  if (event.time && !plan.online) {
     const leave = leaveAt(event.time, plan.minutes + plan.margin);
     anchors.leave = { day: Math.max(0, day + leave.dayShift), time: leave.time };
   }

@@ -16,7 +16,7 @@ export interface Moment {
 
 export interface Anchors {
   event: Moment;
-  /** Manca per gli eventi online, senza luogo o senza orario. */
+  /** Manca per gli eventi online o senza orario. */
   leave?: Moment;
 }
 

@@ -26,3 +26,12 @@ describe("promemoria agganciati all'evento", () => {
     expect(list.find((r) => r.text === "Prendi il regalo")).toMatchObject({ time: "10:00" });
   });
 });
+
+describe("ora di uscita senza luogo", () => {
+  it("si calcola dai minuti di strada e dal margine, ma non crea l'avviso di uscita", () => {
+    const noPlace = { ...event, place: "" };
+    const list = planReminders(noPlace, 4, { ...plan, place: "" });
+    expect(list.find((r) => r.text === "Prendi il regalo")).toMatchObject({ time: "09:30" });
+    expect(list.find((r) => r.key === "leave")).toBeUndefined();
+  });
+});
